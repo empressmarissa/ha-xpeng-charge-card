@@ -27,7 +27,7 @@ if (out) fs.mkdirSync(out,{recursive:true});
         callService:async(domain,service,data)=>{
           calls.push([domain,service,data]);
           if (window.rejectCalls) throw Error('rejected');
-          if (domain==='xpeng'||domain==='select') return;
+          if (domain==='xpeng'||domain==='select'||domain==='climate') return;
           update({[data.entity_id]:data.time || (service==='turn_on'?'on':'off')});
         }
       };
@@ -303,6 +303,55 @@ if (out) fs.mkdirSync(out,{recursive:true});
     assert.equal(await p.locator('.shell').getAttribute('data-mode'),'light');
     await snap('#details','light');
     await close();
+
+    // Compact Xpengtk puts front defrost on the vehicle climate entity.
+    // No legacy switches, binary sensors or XPENG services are required.
+    const setPreset = async (preset, modes=['none','defrost'], state='off') => {
+      await p.evaluate(({preset,modes,state})=>{
+        card.ha.states['climate.xpeng_p7_climate'] = {
+          state, attributes:{preset_modes:modes, preset_mode:preset}
+        };
+        card.hass=card.ha;
+      },{preset,modes,state});
+    };
+    await p.evaluate(cfg=>{
+      window.rejectCalls=false;
+      calls.length=0;
+      card.ha.services={climate:{set_preset_mode:{}}};
+      for (const id of ['switch.xpeng_p7_front_defrost','binary_sensor.xpeng_p7_defrost','binary_sensor.xpeng_p7_climate'])
+        delete card.ha.states[id];
+      card.ha.states['climate.other_climate']={state:'off',attributes:{preset_modes:['none','defrost'],preset_mode:'none'}};
+      card.setConfig({...cfg,climate:true});
+    },config);
+    const defrost = p.getByRole('button',{name:'Front defrost',exact:true});
+    await setPreset('none');
+    assert.ok(await defrost.isVisible(),'Show front defrost for a preset-only climate entity');
+    assert.ok(await defrost.isEnabled());
+    assert.equal(await defrost.getAttribute('aria-pressed'),'false');
+    assert.equal(await p.evaluate(()=>calls.length),0);
+    await defrost.click();
+    assert.equal(await defrost.getAttribute('aria-pressed'),'false');
+    await setPreset('defrost',['none','defrost'],'heat_cool');
+    assert.equal(await defrost.getAttribute('aria-pressed'),'true');
+    await defrost.click();
+    assert.deepEqual(await p.evaluate(()=>calls),[
+      ['climate','set_preset_mode',{entity_id:'climate.xpeng_p7_climate',preset_mode:'defrost'}],
+      ['climate','set_preset_mode',{entity_id:'climate.xpeng_p7_climate',preset_mode:'none'}]
+    ]);
+    await setPreset(null);
+    assert.ok(await defrost.isDisabled());
+    await setPreset('none',['none','defrost'],'unavailable');
+    assert.ok(await defrost.isDisabled());
+    await setPreset('none',['none','rear_defrost']);
+    assert.ok(!await defrost.isVisible());
+    await setPreset('none');
+    await patch({'switch.xpeng_p7_front_defrost':'unavailable'});
+    await defrost.click();
+    assert.deepEqual(await p.evaluate(()=>calls.at(-1)),['climate','set_preset_mode',{entity_id:'climate.xpeng_p7_climate',preset_mode:'defrost'}]);
+    await patch({'switch.xpeng_p7_front_defrost':'on'});
+    await defrost.click();
+    assert.deepEqual(await p.evaluate(()=>calls.at(-1)),['switch','turn_off',{entity_id:'switch.xpeng_p7_front_defrost'}]);
+    assert.equal(await p.evaluate(()=>calls.length),4);
     assert.deepEqual(errors,[]);
     console.log('Card checks passed.');
   }finally{await b.close();}

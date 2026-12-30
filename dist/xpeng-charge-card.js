@@ -269,6 +269,39 @@ function skyRenderer(scene) {
   };
 }
 
+// Prefer a working dedicated switch. Compact Xpengtk exposes front defrost
+// through the car's climate presets and may omit both legacy entities.
+function frontDefrost(hass, vehicle, climateId, targetId) {
+  const switchId = 'switch.'+vehicle+'_front_defrost';
+  const sw = hass.states[switchId];
+  if (['on','off'].includes(sw?.state)) {
+    const active = sw.state === 'on';
+    return {active, command:['switch',active ? 'turn_off' : 'turn_on',{entity_id:switchId}]};
+  }
+
+  const climate = hass.states[climateId];
+  const modes = climate?.attributes?.preset_modes;
+  const preset = climate?.attributes?.preset_mode;
+  const supported = Array.isArray(modes) && modes.includes('defrost') && modes.includes('none');
+  if (supported && !missing(climate.state) && ['none','defrost'].includes(preset)) {
+    const active = preset === 'defrost';
+    return {active, command:['climate','set_preset_mode',{
+      entity_id:climateId, preset_mode:active ? 'none' : 'defrost'
+    }]};
+  }
+
+  const sensor = hass.states['binary_sensor.'+vehicle+'_defrost'];
+  const services = hass.services?.xpeng;
+  const legacy = targetId && sensor && services?.defrost_on && services?.defrost_off;
+  if (legacy && ['on','off'].includes(sensor.state)) {
+    const active = sensor.state === 'on';
+    return {active, command:['xpeng',active ? 'defrost_off' : 'defrost_on',{vehicle_entity_id:targetId}]};
+  }
+
+  // Keep the control visible but disabled when its state is unconfirmed.
+  return sw || supported || legacy ? {active:false, command:null} : null;
+}
+
 // Bind the climate row to the configured car. A service reply alone is not
 // evidence that the car has started. Always render the reported state.
 class CabinControls {
@@ -296,11 +329,7 @@ class CabinControls {
         { vehicle_entity_id:this.targetId, ...params });
     };
     this.defrost.onclick = () => {
-      const action = this.defrost.getAttribute('aria-pressed') === 'true' ? 'off' : 'on';
-      if (this.defrostSwitch)
-        this.send('switch','turn_'+action,{entity_id:this.defrostSwitch});
-      else
-        this.send('xpeng','defrost_'+action,{vehicle_entity_id:this.targetId});
+      if (this.defrostCommand) this.send(...this.defrostCommand);
     };
     for (const select of this.heaters) {
       select.onchange = () => this.send('select','select_option',{
@@ -355,11 +384,12 @@ class CabinControls {
     const id = (domain,field) => domain+'.'+this.config.vehicle+'_'+field;
     const get = (domain,field) => hass.states[id(domain,field)];
     const services = hass.services?.xpeng;
-    const climate = get('climate','climate');
+    const climateId = id('climate','climate');
+    const climate = hass.states[climateId];
     const binary = get('binary_sensor','climate');
     const native = ['off','heat_cool','heat','cool','auto'].includes(climate?.state);
     const known = native || ['on','off'].includes(binary?.state);
-    this.targetId = id(native ? 'climate' : 'binary_sensor','climate');
+    this.targetId = native ? climateId : id('binary_sensor','climate');
     this.active = native ? climate.state !== 'off' : binary?.state === 'on';
     const available = known && services?.climate_on && services?.climate_off;
     const temp = numeric(get('sensor','cabin_temperature'),'°C');
@@ -383,12 +413,13 @@ class CabinControls {
     this.start.disabled = this.busy || !available;
     this.start.title = !available ? 'Timed XPENG climate control unavailable' :
       this.active ? 'Stop cabin climate' : 'Start cabin climate for '+this.minutes+' minutes';
-    const sw = get('switch','front_defrost');
-    this.defrostSwitch = sw ? id('switch','front_defrost') : null;
-    const def = sw || get('binary_sensor','defrost');
-    this.defrost.hidden = !sw && !(known && def && services?.defrost_on && services?.defrost_off);
-    this.defrost.disabled = this.busy || !['on','off'].includes(def?.state);
-    this.defrost.setAttribute('aria-pressed',String(def?.state === 'on'));
+
+    const defrost = frontDefrost(hass,this.config.vehicle,climateId,known ? this.targetId : null);
+    this.defrostCommand = defrost?.command;
+    this.defrost.hidden = !defrost;
+    this.defrost.disabled = this.busy || !this.defrostCommand;
+    this.defrost.title = this.defrostCommand ? 'Front defrost' : 'Front defrost status unavailable';
+    this.defrost.setAttribute('aria-pressed',String(!!defrost?.active));
 
     find('.stepper .target').textContent = this.target+'°';
     find('.stepper .less').disabled = this.target <= 16;
