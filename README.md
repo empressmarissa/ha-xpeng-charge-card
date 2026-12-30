@@ -2,7 +2,7 @@
 
 A Home Assistant dashboard card for the XPENG P7+ and Shelly EVE01. See battery level, range, charger status, power and session energy at a glance. Tap the car or the charger to open its details.
 
-![XPENG Garage showing an active charge and a scheduled start](docs/garage.png)
+![XPENG Garage showing scheduled charging under Shelly and separate cabin controls](docs/garage.png)
 
 ## Install from Home Assistant Marketplace
 
@@ -32,11 +32,46 @@ Find the entity IDs under **Settings → Devices & services → Entities**. The 
 | `start_time` | The full ID of a time-only `input_datetime` helper. |
 | `schedule` | The full ID of the automation that starts charging at the helper's time. |
 
-**For a read-only card, omit both `start_time` and `schedule`.** If you include them, the time picker updates your existing helper in Home Assistant time. The switch enables or disables future triggers of the automation. Switching it off leaves a running charge alone. Use a dedicated charging automation because the switch affects every trigger in that automation.
+**For a read-only card, omit `start_time`, `schedule` and `climate`.**
+
+Tap **Charge at** or the time inside the Shelly panel to edit your charging schedule. The time picker updates your existing helper in Home Assistant time. The switch enables or disables future triggers of the automation. Switching it off leaves a running charge alone. Use a dedicated charging automation because the switch affects every trigger in that automation.
 
 The card uses your existing Home Assistant integrations and session. The artwork is bundled in the dashboard module.
 
+## Garage sky and weather
+
+![Garage at sunrise, during the day, at sunset and at night](docs/garage-skies.png)
+
+The view through the window follows the elevation and direction of [Home Assistant’s sun](https://www.home-assistant.io/integrations/sun/) at your home. The sky and interior lighting change gradually. The dashboard theme controls the text and buttons independently. Without elevation data, the card uses the horizon state. If the sun is unavailable, it uses clear day or night weather when available and otherwise follows the theme.
+
+The card reads current [weather conditions](https://www.home-assistant.io/integrations/weather/) from `weather.forecast_home` by default. To use a different source, add its entity ID to your card configuration.
+
+```yaml
+weather: weather.garden
+```
+
+Set `weather: false` to keep the solar lighting and disable weather effects. A missing weather source leaves the basic sky visible. Rain, snow and drifting clouds respect your device's reduced-motion preference. The artwork uses existing Home Assistant state updates and makes no external requests.
+
+## Smart climate
+
+Add `climate: true` to the card configuration to show the cabin controls. This setting is independent of the Shelly charging schedule.
+
+- Tap **Heat to** or **Cool to** to start a timed session. The default is 21 °C for 15 minutes. **Stop** appears when the car reports active climate control. The card shows time remaining only if the car reports a countdown.
+- Tap the cabin reading or **•••** to set a temperature and a run time of 10, 15 or 20 minutes for the next start. These choices reset when you reload or reconfigure the card.
+- Front defrost and the seat and steering-wheel heat controls appear when their entities are available. These commands apply immediately.
+
+Timed sessions use [Xpengtk climate services](https://xpengtoolkit.github.io/xpengtoolkit/reference/services#climate-and-comfort). Your installation needs `xpeng.climate_on` and `xpeng.climate_off` with `vehicle_entity_id` support, permission for climate commands and a climate state for the configured vehicle. The main button displays **Unavailable** when the actions or state are missing. See the [entity reference](https://xpengtoolkit.github.io/xpengtoolkit/reference/entities) for available controls.
+
+| Reading or control | Entity IDs |
+| --- | --- |
+| Climate state | `climate.{vehicle}_climate` or `binary_sensor.{vehicle}_climate` |
+| Countdown | `sensor.{vehicle}_left_comfort_preon_countdown` in seconds |
+| Front defrost | `switch.{vehicle}_front_defrost` or `binary_sensor.{vehicle}_defrost` with `xpeng.defrost_on` and `xpeng.defrost_off` |
+| Seat and wheel heat | `select.{vehicle}_driver_seat_heating`, `select.{vehicle}_steering_wheel_heating` |
+
 ## Explore the readings
+
+The caption below the car shows the latest door and window readings. An open door takes priority over the lock reading. Amber text flags an issue such as an unlocked car or an open window. Unknown readings stay explicit. Tap the caption or car to check the details and the last vehicle update.
 
 - Tap **XPENG P7+** to see the charge target, time remaining, doors, windows and cabin temperature. Expand **Tyre pressures** to check all four wheels.
 - Tap **Shelly** to see energy and duration for the charging session. Expand **Current by phase** to check each phase against the configured current limit.

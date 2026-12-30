@@ -5,9 +5,7 @@
   --ice:#193b57;--sea:#80caff;
   --green:#70e1bd;--mint:#193f3c;--peach:#493626;--orange:#ffc184;
   --track:#3b4d60;--blue:#69bdff;--fresh:#60e1c0;--glow:#466789;
-  --wall1:#243e55;--wall2:#51728a;--oak1:#92644e;--oak2:#493630;--trim:#1b2c3c;
-  --floor1:#485b6c;--floor2:#2e4051;--sky1:#122954;--sky2:#5272a4;--horizon:#ffba94;
-  --hill:#405e81;--pine:#203c54;
+  --floor2:#2e4051;
   font:14px/1.35 "Inter","Adwaita Sans",system-ui,sans-serif;
   -webkit-font-smoothing:antialiased;font-synthesis:none;
 }
@@ -17,9 +15,7 @@
   --ice:#e6f4ff;--sea:#0966ba;
   --green:#087659;--mint:#d9f6e8;--peach:#ffefd9;--orange:#a54b04;
   --track:#dae3ed;--blue:#1583d9;--fresh:#129778;--glow:#c4e1f4;
-  --wall1:#b0c9d6;--wall2:#d8e6e9;--oak1:#edc590;--oak2:#b68664;--trim:#657987;
-  --floor1:#b3c5ce;--floor2:#e1e8ec;--sky1:#6ebbe2;--sky2:#c9e8ef;--horizon:#fff8ce;
-  --hill:#80b6ad;--pine:#406e70;
+  --floor2:#e1e8ec;
 }
 .shell{--tone:var(--sea);--tint:var(--ice);--led:#7cd8ff;--energy:var(--blue)}
 .shell:is([data-state=charging],[data-state=complete]){
@@ -37,7 +33,7 @@ svg{display:block;flex-shrink:0}
 .icons{position:absolute;width:0;height:0;overflow:hidden}
 :not(svg) > svg:has(>use:only-child){width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 
-.line,.badge,.schedule,.edit,.stamp,.tap,.clock,.time-fields,.buttons{display:flex;align-items:center}
+.line,.badge,.schedule,.edit,.stamp,.tap,.time-fields,.buttons{display:flex;align-items:center}
 .line{justify-content:space-between}
 .card{overflow:hidden;background:var(--card);border-radius:20px;border:1px solid var(--hair);box-shadow:var(--shadow);font-variant-numeric:tabular-nums}
 strong{font-size:15px;font-weight:680;letter-spacing:-.25px}
@@ -54,12 +50,52 @@ small{font-size:.64em;letter-spacing:-.22px;font-weight:600}
 
 /* Garage */
 .scene{width:100%;overflow:hidden}
-[data-mode=dark] .day,[data-mode=light] .night,.flow,.hanging,[data-state=unplugged] .connected,[data-state=offline] .connected{display:none}
+.access-summary{
+  position:relative;display:flex;align-items:center;justify-content:center;gap:8px;
+  width:100%;margin-top:max(-3.85%,-15px);padding:4px 6px 6px;min-height:29px;
+  border-radius:0;background:linear-gradient(transparent,var(--floor2) 45%);
+  font-size:12px;line-height:19px;letter-spacing:-.08px;font-weight:540;color:#dae6ef
+}
+[data-mode=light] .access-summary{color:#405766}
+.access-summary [aria-hidden]{opacity:.64;font-weight:800}
+.access-summary .warning{font-weight:680;color:#ffca88}
+[data-mode=light] .access-summary .warning{color:#913e00}
+.access-summary:focus-visible{outline-offset:-3px}
+/* Outdoor light is independent of the dashboard theme. */
+.scene :is(stop, [fill^="var(--"], [stroke^="var(--trim"]){transition:stop-color 1.8s,fill 1.8s,stroke 1.8s}
+.scene :is(.stars,.moon,.golden,.clouds,.cloud-cover,.fog,.snow,.rain,.lamplight,.house,.bank){transition:opacity 1.6s,fill 1.6s}
+.sun-disc{transform:translate(var(--sun-x),var(--sun-y));opacity:var(--sunlight);transition:opacity 1.4s,transform 2s}
+.moon{opacity:var(--moonlight)}
+.stars{opacity:var(--starlight)}
+.golden{opacity:var(--gold)}
+.cloud-cover{opacity:var(--overcast)}
+.clouds{opacity:var(--clouds)}
+.bank{opacity:var(--overcast)}
+.house{opacity:var(--house)}
+.lamplight{opacity:var(--lamps)}
+.fog{opacity:0}
+[data-weather=fog] .fog{opacity:1}
+.rain{opacity:var(--drizzle)}
+.snow{opacity:var(--flurry)}
+.distant{opacity:.52}
+@media (prefers-reduced-motion:no-preference){
+  [data-weather=wind] .clouds{animation:breeze 11s ease-in-out infinite alternate}
+  .scene:is([data-weather=rain],[data-weather=sleet],[data-weather=downpour]) .drops{animation:rainfall 1.05s linear infinite}
+  .scene:is([data-weather=snow],[data-weather=sleet],[data-weather=hail]) .flakes{animation:snowfall 5.2s linear infinite}
+  .scene[data-weather=downpour] .drops{animation-duration:.58s}
+  .scene[data-weather=hail] .flakes{animation-duration:1s}
+  .scene .rain .distant,.scene .snow .distant{animation-delay:-.37s;animation-duration:1.55s}
+  .scene .snow .distant{animation-delay:-3.7s;animation-duration:7.3s}
+}
+@keyframes breeze{from{transform:translateX(-6px)}to{transform:translateX(5px)}}
+@keyframes rainfall{from{transform:skewX(-19deg) translateY(0)}to{transform:skewX(-19deg) translateY(27px)}}
+@keyframes snowfall{0%{transform:translate(0,0)}50%{transform:translate(4px,18px)}100%{transform:translate(0,36px)}}
+.flow,.hanging,[data-state=unplugged] .connected,[data-state=offline] .connected{display:none}
 [data-state=unplugged] .hanging,[data-state=charging] .flow{display:block}
 .flow{animation:charge 1.4s linear infinite;filter:drop-shadow(0 0 2px #73ffcd)}
 @keyframes charge{to{stroke-dashoffset:-45}}
 .led{filter:drop-shadow(0 0 3px var(--led))}
-.pair{display:grid;grid-template-columns:1fr 1fr;padding:13px 0}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:13px 0}
 .half{display:grid;grid-template-rows:22px 26px 17px;gap:5px;align-items:center;padding:0 15px}
 .half+.half{border-left:1px solid var(--hair)}
 .battery-icon{color:var(--energy);font-size:21px}
@@ -68,15 +104,29 @@ small{font-size:.64em;letter-spacing:-.22px;font-weight:600}
 .garage .meter{height:8px;border-radius:3px;mask-image:repeating-linear-gradient(90deg,black 0 calc(6.25% - 2px),transparent calc(6.25% - 2px) 6.25%)}
 .garage .meter > :first-child{border-radius:0}
 
-/* Time and automation controls */
-.schedule{margin:0 15px;gap:12px;padding:8px 0 10px;border-top:1px solid var(--hair);--accent:var(--sea);--pale:var(--ice)}
+/* Compact charging schedule inside the Shelly panel */
+.charger-pane{display:flex;flex-direction:column;align-items:stretch;gap:0;min-width:0}
+.charger-info{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:22px 26px;gap:5px;align-items:center;text-align:left;border-radius:0}
+.charger-info .session{line-height:17px}
+.energy{font-size:12px;color:var(--sub);white-space:nowrap;letter-spacing:-.15px}
+.pair:has(.schedule:not([hidden])){padding-bottom:5px}
+.pair:has(.schedule:not([hidden]))>button{grid-template-rows:22px 26px 39px;min-width:0}
+.schedule{--accent:var(--sea);--pale:var(--ice);margin-right:-5px}
 [data-scheduled=false] .schedule{--accent:var(--sub);--pale:var(--soft)}
-.edit{flex:1;min-height:44px;font-weight:600;gap:8px;font-size:13px;letter-spacing:-.15px}
-.clock{font-size:18px;color:var(--accent)}
-.stamp{gap:7px;margin-left:auto;border-radius:10px;font-size:17px;font-weight:675;letter-spacing:-.4px;color:var(--accent);padding:7px 10px;background:var(--pale)}
-.stamp svg{font-size:14px}
-.edit:hover .stamp{box-shadow:0 0 0 1px var(--accent)}
-.tap{min-width:44px;min-height:44px;cursor:pointer;justify-content:center}
+.edit{flex:1;min-width:0;min-height:44px;gap:5px;justify-content:space-between;font-size:12px;color:var(--sub);font-weight:550;letter-spacing:-.15px;white-space:nowrap}
+.stamp{gap:2px;border-radius:8px;font-size:14px;font-weight:675;letter-spacing:-.2px;color:var(--accent);padding:4px 6px;background:var(--pale)}
+.stamp svg{font-size:12px}
+@container(max-width:404px){.stamp svg{display:none!important}}
+.schedule .label{line-height:1.15;text-align:left;white-space:normal}
+@container(274px <= width < 318px){
+  .schedule .edit{font-size:11px;gap:3px}
+  .schedule .stamp{font-size:12px;padding:4px}
+  }
+.edit:hover:enabled .stamp{box-shadow:0 0 0 1px var(--accent)}
+.tap{width:44px;min-height:44px;cursor:pointer;justify-content:center;flex:none}
+.schedule .toggle{width:34px;height:20px;padding:3px}
+.schedule .toggle:before{width:14px;height:14px}
+.schedule .toggle:checked:before{transform:translateX(14px)}
 .toggle{appearance:none;display:block;width:42px;height:24px;border-radius:30px;background:#728192;padding:3px;transition:background .18s;flex:none}
 .toggle:checked{background:#167fd5}
 .toggle:before{content:"";display:block;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0111243d;transition:transform .18s}
@@ -101,11 +151,11 @@ select{appearance:none;background:var(--soft);color:var(--fg);font-size:24px;tex
 .buttons .cancel{background:var(--soft);color:var(--sub)}
 @container (width < 346px){
   .half{padding:0 10px}.half .badge{padding:0 5px;font-size:11px}
-  .half strong{font-size:14px}.schedule{gap:8px;margin-inline:11px}
-  .stamp{font-size:16px;padding:7px}.edit{gap:6px}
+  .half strong{font-size:14px}.edit{font-size:11.5px;gap:3px}
+  .stamp{padding:4px 5px;font-size:13px}
 }
 @container (width < 309px){
-  .half .badge svg,.stamp svg,.clock,.battery-icon{display:none!important}
+  .half .badge svg,.battery-icon{display:none!important}
   .half{padding:0 7px}.session{font-size:11px}.range{font-size:12px}
 }
 
@@ -115,13 +165,13 @@ select{appearance:none;background:var(--soft);color:var(--fg);font-size:24px;tex
 .garage{position:relative}
 .art-targets{position:absolute;inset:0 0 auto;aspect-ratio:366/140;display:grid;grid-template-columns:22% 78%}
 .art-targets button:focus-visible{outline-offset:-4px}
-.half,.art-targets button{border-radius:0;text-align:left}
+button.half,.art-targets button{border-radius:0;text-align:left}
 .half strong{display:flex;align-items:center;gap:3px}
 .half strong svg{font-size:14px;color:var(--sub)}
-.half:hover:enabled,.art-targets button:hover:enabled{background:#80caff0c}
+.half:hover:enabled,.charger-info:hover,.art-targets button:hover:enabled{background:#80caff0c}
 [data-panel]:disabled{cursor:default}
 [data-panel]:disabled strong svg{display:none}
-.half:focus-visible{outline-offset:-2px}
+.half:focus-visible,.charger-info:focus-visible{outline-offset:-2px}
 @container (width < 373px){.half+.half{padding-right:10px;padding-left:11px}.half .badge{padding-inline:5px}}
 @container (width < 353px){.half+.half .badge svg{display:none}}
 @container (width < 328px){.half+.half strong{gap:0}.half+.half{padding-inline:7px}.half .badge{font-size:10px}}
@@ -187,6 +237,52 @@ tbody tr:first-child{background:var(--soft)}
   .vehicle-hero b,.power-hero b{font-size:30px}.session-data .metric b{font-size:16px}
 }
 
+/* Smart cabin controls */
+.cabin-bar{display:flex;align-items:center;margin:0 15px;gap:8px;min-height:67px;padding-bottom:3px;border-top:1px solid var(--hair)}
+.cabin-bar button,.stepper,.durations button,.finish{
+  background:var(--soft);min-width:44px;min-height:44px;border-radius:13px;
+  display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:630;letter-spacing:-.2px
+}
+.cabin-bar button svg{font-size:21px}
+.cabin-bar .defrost svg{font-size:23px}
+.cabin-bar .cabin-reading{background:transparent;justify-content:start;gap:4px;text-align:left;min-width:78px;font-size:11.5px;color:var(--sub);font-weight:500}
+.cabin-reading svg,.comfort .setting svg{color:var(--sea)}
+.cabin-reading b{display:block;color:var(--fg);font-size:16px;letter-spacing:-.4px;font-weight:660;line-height:20px}
+.cabin-bar .cabin-start{flex:1;white-space:nowrap;color:var(--green);background:var(--mint)}
+.cabin-start[data-mode=warm]{color:var(--orange);background:var(--peach)}
+.cabin-start[data-mode=cool]{color:var(--sea);background:var(--ice)}
+.cabin-start[data-mode=on],.defrost[aria-pressed=true]{color:var(--card);background:var(--green)}
+.cabin-start[data-mode=on]{font-size:13px}
+.cabin-bar .defrost[aria-pressed=true]{background:var(--orange)}
+.cabin-bar .cabin-more,.cabin-start[data-mode=unknown]{color:var(--sub);background:var(--soft)}
+.cabin-bar button:hover:enabled,.durations button:hover{box-shadow:0 0 0 1px var(--sub)}
+.cabin-bar button:disabled,.comfort button:disabled,.comfort select:disabled{opacity:.68}
+.comfort{padding:18px}
+.comfort .hint,.comfort .climate-report{font-size:13px;color:var(--sub);margin:8px 0 14px}
+.comfort .climate-report{color:var(--orange)}
+.comfort .setting{min-height:62px;border-top:1px solid var(--hair);font-size:14px;font-weight:570;gap:6px}
+.setting span,.stepper,.durations{display:flex;align-items:center;gap:6px}
+.stepper button{width:44px;height:44px;display:grid;place-items:center}
+.stepper{font-size:17px}
+.durations button{font-size:13px}
+.durations [aria-pressed=true],.comfort .finish{color:var(--sea);background:var(--ice)}
+.comfort select{appearance:auto;width:auto;height:42px;padding:0 8px;max-width:44%;font-size:14px;text-align:left}
+.comfort .finish{margin-top:12px;width:100%}
+@container(max-width:350px){
+  .cabin-bar{margin-inline:11px;gap:6px}.cabin-bar .cabin-reading{min-width:64px}
+  .cabin-bar .cabin-reading svg{display:none}.cabin-bar .cabin-start{font-size:13px}
+}
+@container(max-width:319px){
+  .cabin-bar .cabin-reading{min-width:48px}.cabin-bar .cabin-start{gap:4px;font-size:12px}
+  .cabin-bar .cabin-start svg{font-size:16px}
+}
+@container(max-width:294px){
+  .cabin-bar{margin-inline:6px;gap:4px}.cabin-bar .cabin-start svg{display:none}
+}
+@container(max-width:253px){
+  .cabin-bar{flex-wrap:wrap;padding:9px 0}.cabin-bar .cabin-start{min-width:90px}
+}
+
 /* Home Assistant */
 :host{display:block;min-width:0}
 .shell{color:var(--fg);text-align:left;container-type:inline-size}
@@ -194,7 +290,7 @@ ha-card{display:block;background:none;border:0;box-shadow:none}
 [hidden]{display:none!important}
 :disabled{cursor:default}
 .schedule :disabled{opacity:.64}
-.report{padding:0 15px 12px;color:var(--orange);font-size:12px}
+.report,.cabin-bar + .climate-report{padding:0 15px 12px;color:var(--orange);font-size:12px}
 #details .updated{overflow-wrap:anywhere}
 .shell:is([data-state=fault],[data-state=paused]){--tone:var(--orange);--tint:var(--peach);--led:#ffb972}
 [data-state=fault] .connected,[data-state=unknown] .connected{display:none}
@@ -206,13 +302,18 @@ table,td{color:var(--fg)}
 .note{color:var(--sub)}
 .note.error{color:var(--orange)}
 .vehicle-hero span{font-size:14px}
+@container (274px <= width < 337px){
+  .power{font-size:20px}.energy{font-size:11px}
+  .charger-info .readings{gap:3px}
+}
 @container (width < 290px){
   .half+.half .badge{font-size:10px;padding:0 3px}
   .half .session{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .edit{font-size:12px}.schedule{margin-inline:8px;gap:4px}
+  .charger-info .power{font-size:18px}
 }
-@container (width < 268px){
+@container (width < 274px){
   .pair{display:flex;flex-direction:column;gap:10px}
   .half+.half{border-top:1px solid var(--hair);border-left:none;padding-top:10px}
-  .schedule .label{font-size:0}.schedule .label:before{content:"Start";font-size:12px}
+  .edit{justify-content:flex-start;gap:10px;font-size:12px}.stamp{font-size:14px;padding:4px 8px}
+  .pair:has(.schedule:not([hidden]))>button{grid-template-rows:22px 26px 17px}
 }

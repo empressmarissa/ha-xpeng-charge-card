@@ -1,6 +1,15 @@
 <div class="shell">
   <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <defs>
+      <symbol id="warm" viewBox="0 0 24 24"><path d="M5.2 20.5c5.8-7-5-9 1-17M11.5 20.5c6-7-5-9 1-17M17.8 20.5c6-7-5-9 1-17"/></symbol>
+      <symbol id="cool" viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-1-1-4m13 9-4 1 1 4M4 14l4 1-1 4M20 10l-4-1 1-4"/></symbol>
+      <symbol id="def" viewBox="0 0 24 24"><path d="M6.5 19 1.8 7.8Q12 1.4 22.2 7.8L17.6 19q-5.6-1.8-11.1 0Z"/><path stroke-width="1.45" d="M8.2 15c2-3-1.7-3 .2-6m3.3 5.6c2.1-3.1-1.6-3 .3-6.2m3.3 6.6c2.1-3-1.6-3 .3-6"/></symbol>
+      <symbol id="more" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></g></symbol>
+      <symbol id="seat" viewBox="0 0 24 24"><path d="M4.5 2q2.1-.4 2.4 1.3L7.2 6l-3.5.7L3 4q-.4-1.6 1.5-2ZM4.5 9.6Q7 8.5 8 11l1.9 5 7.4-1.4c3.5-.7 5.6 3.6 2 4.3l-10.1 2q-2.7.5-3.3-2.1L3.8 12q-.5-1.9.7-2.4Z"/><path stroke-width="1.55" d="M12 11c2-3-1.7-4 .2-7m3.4 7c2-3-1.7-4 .2-7m3.4 7c2-3-1.7-4 .2-7"/></symbol>
+      <symbol id="stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" stroke="none" fill="currentColor"/></symbol>
+      <symbol id="hold" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M10 10Q5-1 15 3q3 2-1 6M14 10q11-5 7 5-2 3-6-1M14 14q5 11-5 7-3-2 1-6M10 14q-11 5-7-5 2-3 6 1"/></symbol>
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+      <symbol id="minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
       <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4.5 13h6.9L10 22l9.5-11h-7z"/></symbol>
       <symbol id="plug" viewBox="0 0 24 24"><path d="m13 7 4-4m0 8 4-4M10 6l8 8m-1-1-4 4c-4.3 4.3-10.3-1.7-6-6l4-4M3 21l4-4"/></symbol>
       <symbol id="unplug" viewBox="0 0 24 24"><path d="m3 21 3.5-3.5M4 13l7 7M5 14l2-2m3 6 2-2M21 3l-3.5 3.5M13 4l7 7M14 5l-2 2m6 3-2 2"/></symbol>
@@ -13,6 +22,10 @@
       <symbol id="xpeng" viewBox="0 0 32 24"><path stroke="none" fill="currentColor" d="M1 3c6 .5 10 2.7 15 6.2C21 5.7 25 3.5 31 3l-9.4 8.1H10.4ZM1 21c6-.5 10-2.7 15-6.2C21 18.3 25 20.5 31 21l-9.4-8.1H10.4Z"/></symbol>
       <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
       <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7.5 10V7a4.5 4.5 0 1 1 9 0v3M12 14v3"/></symbol>
+      <symbol id="unlocked" viewBox="0 0 24 24"><rect x="3" y="10" width="15" height="11" rx="3"/><path d="M12 10V7a4.5 4.5 0 0 1 9 0M10.5 14v3"/></symbol>
+      <symbol id="attention" viewBox="0 0 24 24"><path d="M10 4.5a2.3 2.3 0 0 1 4 0L22 18a2 2 0 0 1-1.8 3H3.8A2 2 0 0 1 2 18ZM12 10v4m0 3v.1"/></symbol>
+      <symbol id="access-unknown" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6C12.2 12.4 12 13 12 14m0 3v.1"/></symbol>
+      <symbol id="window-open" viewBox="0 0 24 24"><path d="M3 17.5v-6a3 3 0 0 1 1.1-2.2L9.4 5a4 4 0 0 1 2.4-.8H19a2 2 0 0 1 2 2v11.3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 16h18M12 7.5V13M9 10l3 3 3-3"/></symbol>
       <symbol id="windows" viewBox="0 0 24 24"><path d="M3 17.5v-6a3 3 0 0 1 1.1-2.2L9.4 5a4 4 0 0 1 2.4-.8H19a2 2 0 0 1 2 2v11.3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 15h18M10 11.5 14.5 7m0 4.5L17 9"/></symbol>
       <symbol id="temp" viewBox="0 0 24 24"><path d="M9 13.2V5a3 3 0 0 1 6 0v8.2a5 5 0 1 1-6 0Z"/><path d="M12 9v8"/><circle cx="12" cy="17" r="1" fill="currentColor"/></symbol>
       <symbol id="wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.6"/><path d="M12 7v5l-4 3m4-3 4 3"/></symbol>
@@ -31,18 +44,41 @@
         <linearGradient id="wash" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffdc99" stop-opacity=".85"/><stop offset=".5" stop-color="#ffd38d" stop-opacity=".24"/><stop offset="1" stop-color="#ffcc89" stop-opacity="0"/></linearGradient>
         <radialGradient id="halo"><stop stop-color="#ffedc5" stop-opacity=".8"/><stop offset="1" stop-color="#ffc377" stop-opacity="0"/></radialGradient>
         <linearGradient id="floor" x2="0" y2="1"><stop stop-color="var(--floor1)"/><stop offset="1" stop-color="var(--floor2)"/></linearGradient>
-        <linearGradient id="sky" x2=".15" y2="1"><stop stop-color="var(--sky1)"/><stop offset=".64" stop-color="var(--sky2)"/><stop offset="1" stop-color="var(--horizon)"/></linearGradient>
+        <clipPath id="window-pane"><rect x="95" y="11" width="200" height="44"/></clipPath>
+        <linearGradient id="sky" x2="0" y2="1">
+          <stop stop-color="var(--sky1)"/><stop offset=".48" stop-color="var(--sky2)"/><stop offset=".78" stop-color="var(--horizon)"/>
+        </linearGradient>
+        <linearGradient id="cloud-cover" x2="0" y2="1">
+          <stop stop-color="var(--storm-top)"/><stop offset=".8" stop-color="var(--storm-base)"/>
+        </linearGradient>
+        <radialGradient id="sun-halo">
+          <stop stop-color="#fffdd5" stop-opacity=".94"/><stop offset=".3" stop-color="#ffe298" stop-opacity=".58"/><stop offset="1" stop-color="#ffb881" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="haze" x2="0" y2="1">
+          <stop stop-color="var(--mist)" stop-opacity=".36"/><stop offset=".6" stop-color="var(--mist)" stop-opacity=".94"/><stop offset="1" stop-color="var(--mist)" stop-opacity=".56"/>
+        </linearGradient>
+        <pattern id="rain-streaks" width="61" height="27" patternUnits="userSpaceOnUse">
+          <path d="M5 6v5m8 4v7M22 1v4m9 12v4m9-14v7M45 2v3m6 11v7M58 6v5" stroke="#e1f3ff" stroke-width=".92" stroke-linecap="round"/>
+        </pattern>
+        <pattern id="snowflakes" width="67" height="36" patternUnits="userSpaceOnUse" fill="#ffffff">
+          <circle cx="4" cy="12" r="1.25"/><circle cx="16" cy="26" r="1"/><circle cx="24" cy="8" r="1.1"/>
+          <circle cx="34" cy="17" r=".75"/><circle cx="47" cy="7" r=".84"/><circle cx="57" cy="20" r="1.2"/>
+          <circle cx="42" cy="30" r="1.4"/><circle cx="62" cy="33" r=".8"/>
+        </pattern>
         <linearGradient id="leaf" x2="1" y2="1"><stop stop-color="#83bd90"/><stop offset=".58" stop-color="#438979"/><stop offset="1" stop-color="#164b49"/></linearGradient>
         <linearGradient id="pot"><stop stop-color="#adb5ba"/><stop offset=".3" stop-color="#e0e0d9"/><stop offset="1" stop-color="#838b91"/></linearGradient>
         <linearGradient id="box" x2=".8" y2="1"><stop stop-color="#45515f"/><stop offset=".52" stop-color="#25303b"/><stop offset="1" stop-color="#121c28"/></linearGradient>
         <radialGradient id="car-shadow"><stop stop-color="#05080f" stop-opacity=".96"/><stop offset=".7" stop-color="#080d17" stop-opacity=".53"/><stop offset="1" stop-color="#061121" stop-opacity="0"/></radialGradient>
         <g id="tree"><path d="M0 0l-3 6h1.7L-5 11h2.5l-4.1 5.7h3.1L-8 22H8l-4.5-5.3h3.1L2.5 11H5L1.3 6H3z"/></g>
         <g id="lamp">
-          <ellipse cx="0" cy="12" rx="35" ry="31" fill="url(#halo)" opacity=".8"/>
-          <path d="M-9 12H9L45 81H-45Z" fill="url(#wash)"/>
           <rect x="-11" y="6" width="22" height="7" rx="1.5" fill="#192230"/>
-          <rect x="-10" y="11" width="20" height="2.8" rx="1.2" fill="#ffe1a0"/>
-          <rect x="-9" y="11.4" width="18" height="1.7" rx=".8" fill="#fffae7"/>
+          <rect x="-10" y="11" width="20" height="2.8" rx="1.2" fill="#8597a0"/>
+          <g class="lamplight">
+            <ellipse cx="0" cy="12" rx="35" ry="31" fill="url(#halo)" opacity=".8"/>
+            <path d="M-9 12H9L45 81H-45Z" fill="url(#wash)"/>
+            <rect x="-10" y="11" width="20" height="2.8" rx="1.2" fill="#ffe1a0"/>
+            <rect x="-9" y="11.4" width="18" height="1.7" rx=".8" fill="#fffae7"/>
+          </g>
         </g>
         <g id="plant-leaf">
           <path d="M0 0C-8-7-7-20 1-27C6-20 6-7 0 0" fill="url(#leaf)"/>
@@ -59,25 +95,50 @@
       <path fill="url(#slats)" d="M0 0H77V101H0zM316 0h50v101h-50z"/>
       <rect x="93" y="10" width="205" height="51" rx="1.6" fill="#0c1c2a" opacity=".42"/>
       <rect x="92" y="8" width="206" height="50" rx="1.2" fill="var(--trim)"/>
-      <rect x="95" y="11" width="200" height="44" fill="url(#sky)"/>
-      <g class="night">
-        <g fill="#e1efff"><circle cx="181" cy="17" r=".75"/><circle cx="239" cy="29" r=".65"/><circle cx="219" cy="23" r=".9"/><circle cx="230" cy="18" r=".5"/><circle cx="262" cy="14" r=".8"/><circle cx="102" cy="17" r=".9"/><circle cx="154" cy="20" r=".6"/><circle cx="132" cy="29" r=".55"/><circle cx="165" cy="30" r=".8"/><circle cx="202" cy="24" r=".65"/><circle cx="273" cy="22" r=".5"/></g>
-        <circle cx="120" cy="23" r="13" fill="#eff3ff" opacity=".08"/>
-        <path d="M122 16a7.5 7.5 0 1 0 5 10 7.5 7.5 0 0 1-5-10" fill="#fff5ce"/>
+      <g clip-path="url(#window-pane)" class="outside">
+        <rect x="95" y="11" width="200" height="44" fill="url(#sky)"/>
+        <g class="stars" fill="#e1efff">
+          <circle cx="181" cy="17" r=".75"/><circle cx="239" cy="29" r=".65"/><circle cx="219" cy="23" r=".9"/>
+          <circle cx="230" cy="18" r=".5"/><circle cx="262" cy="14" r=".8"/><circle cx="102" cy="17" r=".9"/>
+          <circle cx="154" cy="20" r=".6"/><circle cx="132" cy="29" r=".55"/><circle cx="165" cy="30" r=".8"/>
+          <circle cx="202" cy="24" r=".65"/><circle cx="273" cy="22" r=".5"/>
+        </g>
+        <g class="moon">
+          <circle cx="120" cy="23" r="13" fill="#eff3ff" opacity=".08"/>
+          <path d="M122 16a7.5 7.5 0 1 0 5 10 7.5 7.5 0 0 1-5-10" fill="#fff5ce"/>
+        </g>
+        <g class="sun-disc">
+          <ellipse rx="39" ry="28" fill="url(#sun-halo)" class="golden"/>
+          <circle r="11.5" fill="#fffbe3" opacity=".17"/><circle r="6.8" fill="#fff8d2"/>
+        </g>
+        <path class="golden" d="M97 22q16-2 23 0l17 1h-35zm52-5q15-2 23 0l18 1h-39zm35 10q8-2 15-1l28 2h-49zm38-7 11-2 19 2h-30zm37 5q12-1 20-3l17 3z" fill="#ffdbb0" fill-opacity=".72"/>
+        <rect class="cloud-cover" x="95" y="11" width="200" height="44" fill="url(#cloud-cover)"/>
+        <g class="clouds" fill="var(--cloud-light)">
+          <path d="M122 29q2-4 9-4c0-7 12-9 16-2q8-1 10 6zm89 0q1-3 6-3c3-10 15-7 16-1q6-1 9 4zM266 20q4-3 8-2c2-5 9-6 12 0l9 2z"/>
+          <path class="bank" d="M87 19Q99 9 115 18q3-5 13-4 6-8 20-4 12-3 18 5 9-1 14 5h-93zm83 12q2-5 12-6 4-8 15-5 5-7 15-3 13-5 21 3 12-1 16 11zm62-12q7-8 21-7 10-9 35-5l17 16z"/>
+        </g>
+        <path d="M95 38q18-6 44 2t43 1q24-9 45-5t39-1l29-5v25H95" fill="var(--hill)"/>
+        <g fill="var(--pine)">
+          <use href="#tree" transform="translate(104 25) scale(1.34)"/><use href="#tree" transform="translate(116 35) scale(.9)"/>
+          <use href="#tree" transform="translate(128 42) scale(.58)"/><use href="#tree" transform="translate(141 35) scale(.9)"/>
+          <use href="#tree" transform="translate(152 40) scale(.68)"/><use href="#tree" transform="translate(258 36) scale(.9)"/>
+          <use href="#tree" transform="translate(271 31) scale(1.05)"/><use href="#tree" transform="translate(286 21) scale(1.54)"/>
+          <path d="M95 49q39-8 87-4t67 0l46-5v15H95zm128-7 11-8 11 8v7h-22z"/>
+        </g>
+        <path class="house" d="M228 41h3v3h-3zm5 0h3v3h-3zm7 0h2v3h-2z" fill="#ffce88"/>
+        <g class="fog">
+          <rect x="95" y="11" width="200" height="44" fill="url(#haze)"/>
+          <path d="M90 37q35-9 67-3t75-1q31-3 69 5v6H90z" fill="var(--mist)" fill-opacity=".42"/>
+        </g>
+        <g class="rain">
+          <rect class="drops" x="90" y="-17" width="235" height="75" fill="url(#rain-streaks)"/>
+          <rect class="drops distant" x="80" y="-19" width="248" height="78" fill="url(#rain-streaks)"/>
+        </g>
+        <g class="snow">
+          <rect class="flakes" x="82" y="-27" width="225" height="84" fill="url(#snowflakes)"/>
+          <rect class="flakes distant" x="76" y="-28" width="230" height="86" fill="url(#snowflakes)"/>
+        </g>
       </g>
-      <g class="day">
-        <circle cx="120" cy="23" r="7" fill="#fffde1"/>
-        <path d="M156 28q2-4 9-4c0-7 12-9 16-2q8-1 10 6zm71 4q2-4 7-3c3-10 15-7 16-1q6-1 9 4z" fill="#fffbeb" opacity=".8"/>
-      </g>
-      <path d="M95 38q18-6 44 2t43 1q24-9 45-5t39-1l29-5v25H95" fill="var(--hill)"/>
-      <g fill="var(--pine)">
-        <use href="#tree" transform="translate(104 25) scale(1.34)"/><use href="#tree" transform="translate(116 35) scale(.9)"/>
-        <use href="#tree" transform="translate(128 42) scale(.58)"/><use href="#tree" transform="translate(141 35) scale(.9)"/>
-        <use href="#tree" transform="translate(152 40) scale(.68)"/><use href="#tree" transform="translate(258 36) scale(.9)"/>
-        <use href="#tree" transform="translate(271 31) scale(1.05)"/><use href="#tree" transform="translate(286 21) scale(1.54)"/>
-        <path d="M95 49q39-8 87-4t67 0l46-5v15H95zm128-7 11-8 11 8v7h-22z"/>
-      </g>
-      <path d="M228 41h3v3h-3zm5 0h3v3h-3zm7 0h2v3h-2z" fill="#ffce88"/>
       <path d="M103 11h25L95 45V19zm29 0h7L96 55h-1v-6zm133 0h15l-43 44h-15z" fill="white" opacity=".08"/>
       <path stroke="var(--trim)" stroke-width="3" d="M145 10v46m50-46v46m50-46v46"/>
       <path stroke="#dbedfc" stroke-opacity=".44" stroke-width="1.4" d="M92 58h206"/>
@@ -129,33 +190,75 @@
       <button type="button" data-panel="shelly" aria-label="View Shelly charger details" aria-haspopup="dialog"></button>
       <button type="button" data-panel="xpeng" aria-label="View XPENG vehicle details" aria-haspopup="dialog"></button>
     </div>
+    <button type="button" class="access-summary" data-panel="xpeng" aria-haspopup="dialog">
+      <span class="door-status"></span><span aria-hidden="true">·</span><span class="window-status"></span>
+    </button>
     <div class="pair">
       <button class="half" data-panel="xpeng" aria-haspopup="dialog">
         <span class="line"><strong>XPENG P7+ <svg><use href="#next"/></svg></strong><span class="battery-icon"><svg><use href="#battery"/></svg></span></span>
         <span class="line readings"><b class="soc"></b><span class="range"></span></span>
         <span class="meter" role="img" aria-label="Battery level"><span></span></span>
       </button>
-      <button class="half" data-panel="shelly" aria-haspopup="dialog">
-        <span class="line"><strong>Shelly <svg><use href="#next"/></svg></strong><span class="badge"></span></span>
-        <span class="line readings"><b class="power"></b></span>
-        <span class="session"></span>
-      </button>
-    </div>
-    <div class="schedule">
-        <button class="edit" aria-haspopup="dialog">
-          <span class="clock"><svg><use href="#clock"/></svg></span>
-          <span class="label"></span>
-          <span class="stamp"><span class="time"></span><svg><use href="#down"/></svg></span>
+      <div class="half charger-pane">
+        <button type="button" class="charger-info" data-panel="shelly" aria-haspopup="dialog">
+          <span class="line"><strong>Shelly <svg><use href="#next"/></svg></strong><span class="badge"></span></span>
+          <span class="line readings"><b class="power"></b><span class="energy" title="Energy added this session"></span></span>
+          <span class="session"></span>
         </button>
-        <label class="tap"><input aria-label="Enable scheduled start" type="checkbox" class="toggle" role="switch"></label>
+        <div class="schedule" role="group" aria-label="Shelly charging schedule" hidden>
+          <button type="button" class="edit" aria-haspopup="dialog">
+            <span class="label"></span>
+            <span class="stamp"><span class="time"></span><svg><use href="#down"/></svg></span>
+          </button>
+          <label class="tap"><input aria-label="Enable scheduled charging" type="checkbox" class="toggle" role="switch"></label>
+        </div>
       </div>
-      <p role="status" class="report" hidden></p>
-    </article>
+    </div>
+    <p role="status" class="report" hidden></p>
+    <div class="cabin-bar" role="group" aria-label="Cabin climate controls" hidden>
+      <button type="button" class="cabin-reading" aria-haspopup="dialog">
+        <svg><use href="#temp"/></svg><span>Cabin<b></b></span>
+      </button>
+      <button type="button" class="cabin-start"></button>
+      <button type="button" class="defrost" aria-label="Front defrost" title="Front defrost" hidden><svg><use href="#def"/></svg></button>
+      <button type="button" class="cabin-more" aria-haspopup="dialog" aria-label="Cabin comfort settings"><svg><use href="#more"/></svg></button>
+    </div>
+    <p role="status" class="climate-report" hidden></p>
+  </article>
   </ha-card>
+  <dialog class="comfort" aria-labelledby="comfort-title">
+    <div class="line"><h3 id="comfort-title">Cabin comfort</h3>
+      <button class="dismiss" aria-label="Close cabin settings"><svg><use href="#close"/></svg></button>
+    </div>
+    <p class="hint">Temperature and duration apply to the next start.</p>
+    <div class="line setting">Target temperature
+      <div class="stepper">
+        <button class="less" aria-label="Lower temperature"><svg><use href="#minus"/></svg></button>
+        <output class="target"></output>
+        <button class="more" aria-label="Raise temperature"><svg><use href="#plus"/></svg></button>
+      </div>
+    </div>
+    <div class="line setting">Run time
+      <div class="durations" role="group" aria-label="Run time in minutes">
+        <button data-minutes="10">10m</button>
+        <button data-minutes="15">15m</button>
+        <button data-minutes="20">20m</button>
+      </div>
+    </div>
+    <label class="line setting" hidden><span><svg><use href="#seat"/></svg>Driver seat heat</span>
+      <select name="driver_seat_heating"></select>
+    </label>
+    <label class="line setting" hidden><span><svg><use href="#wheel"/></svg>Steering wheel heat</span>
+      <select name="steering_wheel_heating"></select>
+    </label>
+    <p class="hint live-hint">Seat and wheel changes apply immediately.</p>
+    <p class="climate-report" role="status" hidden></p>
+    <button class="finish">Done</button>
+  </dialog>
   <dialog aria-labelledby="dialog-title">
     <form id="timing">
       <div class="line">
-        <div><h3 id="dialog-title">Scheduled start</h3><p>Shelly charger</p></div>
+        <div><h3 id="dialog-title">Charging schedule</h3><p>Shelly charger</p></div>
         <button type="button" class="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
       </div>
       <div class="time-fields">
@@ -163,7 +266,7 @@
         <b>:</b>
         <label>Minute<span><select name="minute" aria-label="Minute"></select><svg><use href="#down"/></svg></span></label>
       </div>
-      <label class="line enable">Enable schedule<input name="enabled" type="checkbox" class="toggle" role="switch"></label>
+      <label class="line enable">Enable scheduled charging<input name="enabled" type="checkbox" class="toggle" role="switch"></label>
       <p class="note" role="status"></p>
       <div class="buttons"><button type="button" class="cancel">Cancel</button><button type="submit">Save</button></div>
     </form>

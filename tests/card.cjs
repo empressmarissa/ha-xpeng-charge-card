@@ -27,6 +27,7 @@ if (out) fs.mkdirSync(out,{recursive:true});
         callService:async(domain,service,data)=>{
           calls.push([domain,service,data]);
           if (window.rejectCalls) throw Error('rejected');
+          if (domain==='xpeng'||domain==='select') return;
           update({[data.entity_id]:data.time || (service==='turn_on'?'on':'off')});
         }
       };
@@ -63,9 +64,121 @@ if (out) fs.mkdirSync(out,{recursive:true});
     assert.equal(await text('.range'),'286 km');
     assert.equal(await text('.session'),'12.4 kWh added');
     assert.ok(await p.locator('svg.scene image').evaluate(el=>el.getAttribute('href').startsWith('data:image/webp;')));
-    assert.equal(await text('.label'),'Scheduled start');
+    assert.equal(await text('.label'),'Charge at');
+    assert.ok(await p.isVisible('.charger-pane .schedule'));
+    assert.equal(await text('.energy'),'12.4 kWh');
+    assert.equal(await text('.time'),'02:30');
+    assert.ok(!await p.isVisible('.session'));
+    assert.ok(!await p.isVisible('.cabin-bar'));
+    await p.evaluate(cfg=>{
+      card.ha.services={xpeng:{climate_on:{},climate_off:{},defrost_on:{},defrost_off:{}}};
+      card.setConfig({...cfg,climate:true});
+      update({'climate.xpeng_p7_climate':'off','binary_sensor.xpeng_p7_defrost':'off'});
+    },config);
+    assert.equal(await text('.cabin-start'),'Heat to 21°');
+    assert.ok(await p.locator('.schedule').evaluate(el=>el.getBoundingClientRect().bottom <= el.getRootNode().querySelector('.cabin-bar').getBoundingClientRect().top));
     await snap('article','garage');
-    await p.click('.half[data-panel=xpeng]');
+    const carButton = p.locator('.art-targets [data-panel=xpeng]');
+    const caption = p.locator('.access-summary');
+    const scene = p.locator('.scene');
+    // Solar updates must work even when none of the vehicle readings change.
+    const environment = async (elevation,rising,condition,dark=true) => p.evaluate(args=>{
+      const {elevation,rising,condition,dark} = args;
+      card.ha.themes.darkMode = dark;
+      card.ha.states['sun.sun'] = {state:elevation == null ? 'unavailable' :
+        (elevation < 0 ? 'below_horizon' : 'above_horizon'),attributes:{elevation,rising}};
+      update({'weather.forecast_home':condition});
+    },{elevation,rising,condition,dark});
+    const opacity = name => p.locator('.scene '+name).first().evaluate(n=>Number(getComputedStyle(n).opacity));
+    const lamps = () => opacity('.lamplight');
+    const sky = () => scene.getAttribute('data-sky');
+    assert.equal(await sky(),'night');
+    await environment(0,true,'sunny');
+    assert.equal(await sky(),'sunrise');
+    const dawn = await scene.getAttribute('style');
+    assert.ok(await lamps() > 0 && await lamps() < 1);
+    await environment(25,true,'partlycloudy');
+    assert.equal(await sky(),'day');
+    assert.equal(await lamps(),0);
+    assert.equal(await opacity('.sun-disc'),1);
+    await environment(0,false,'sunny');
+    assert.equal(await sky(),'sunset');
+    assert.notEqual(await scene.getAttribute('style'),dawn);
+    await environment(-15,false,'clear-night',false);
+    assert.equal(await sky(),'night');
+    assert.equal(await lamps(),1);
+    assert.equal(await opacity('.moon'),1);
+    assert.equal(await opacity('.house'),1);
+    assert.equal(await p.locator('.shell').getAttribute('data-mode'),'light');
+    for (const [condition,layer] of [['fog','.fog'],['cloudy','.cloud-cover'],['rainy','.rain'],
+      ['pouring','.rain'],['snowy','.snow'],['snowy-rainy','.rain'],['hail','.snow']]) {
+      await environment(21,true,condition);
+      assert.ok(await opacity(layer)>0);
+      assert.equal(await opacity('.sun-disc'),0);
+      assert.equal(await scene.evaluate(s=>s.getAnimations({subtree:true}).length),0);
+    }
+    await p.emulateMedia({reducedMotion:'no-preference'});
+    await environment(20,true,'rainy');
+    const running = () => scene.evaluate(s=>s.getAnimations({subtree:true}).map(a=>a.animationName));
+    assert.ok((await running()).includes('rainfall'));
+    await environment(20,true,'snowy');
+    assert.ok((await running()).includes('snowfall'));
+    await p.emulateMedia({reducedMotion:'reduce'});
+    assert.deepEqual(await running(),[]);
+    await environment(null,false,'unavailable',false);
+    assert.equal(await sky(),'day');
+    await environment(null,false,'unavailable');
+    assert.equal(await sky(),'night');
+    assert.equal(await opacity('.rain'),0);
+    await p.evaluate(cfg=>{
+      update({'weather.local_test':'snowy','weather.forecast_home':'rainy'});
+      card.setConfig({...cfg,weather:'weather.local_test'});
+    },config);
+    assert.equal(await opacity('.snow'),1);
+    assert.equal(await opacity('.rain'),0);
+    await p.evaluate(cfg=>card.setConfig({...cfg,weather:false}),config);
+    assert.equal(await opacity('.snow'),0);
+    assert.equal(await opacity('.rain'),0);
+    await p.evaluate(cfg=>{
+      card.ha.states['sun.sun']={state:'above_horizon',attributes:{}};
+      card.setConfig(cfg);
+    },config);
+    assert.equal(await sky(),'day');
+    assert.ok(await opacity('.rain')>0);
+    await environment(-16,false,'clear-night');
+    await p.evaluate(cfg=>card.setConfig({...cfg,climate:true}),config);
+    assert.equal(await p.evaluate(()=>calls.length),0);
+    const unchangedArt = await scene.innerHTML();
+    const checkAccess = async (label, warnings = []) => {
+      assert.equal((await caption.locator('span:not([aria-hidden])').allTextContents()).join(' · '), label);
+      assert.deepEqual(await caption.locator('.warning').allTextContents(), warnings);
+      assert.equal(await carButton.getAttribute('title'), label);
+      for (const button of [carButton, caption])
+        assert.ok((await button.getAttribute('aria-label')).includes(label));
+      assert.ok(await scene.evaluate((el,original)=>el.innerHTML===original,unchangedArt));
+    };
+    await checkAccess('Locked · Windows closed');
+    await patch({'lock.xpeng_p7_door_lock':'unlocked'});
+    await checkAccess('Unlocked · Windows closed',['Unlocked']);
+    await patch({'lock.xpeng_p7_door_lock':'jammed'});
+    await checkAccess('Lock jammed · Windows closed',['Lock jammed']);
+    await patch({'lock.xpeng_p7_door_lock':'locked','cover.xpeng_p7_windows':'open'});
+    await checkAccess('Locked · Window open',['Window open']);
+    await caption.click();
+    assert.match(await text('#details'),/WindowsOpen/);
+    await patch({'binary_sensor.xpeng_p7_doors':'on'});
+    await checkAccess('Door open · Window open',['Door open','Window open']);
+    await patch({'binary_sensor.xpeng_p7_doors':'off','cover.xpeng_p7_windows':'closing'});
+    await checkAccess('Locked · Windows closing',['Windows closing']);
+    await patch({'lock.xpeng_p7_door_lock':'unavailable','cover.xpeng_p7_windows':'unknown'});
+    await checkAccess('Lock unknown · Windows unknown');
+    await patch({'binary_sensor.xpeng_p7_doors':'unknown','lock.xpeng_p7_door_lock':'locked'});
+    await checkAccess('Doors unknown · Windows unknown');
+    await patch({'binary_sensor.xpeng_p7_doors':'off','cover.xpeng_p7_windows':'closed'});
+    await checkAccess('Locked · Windows closed');
+    await close();
+    await carButton.click();
+    assert.equal(await p.evaluate(()=>calls.length),0);
     assert.match(await text('#details'),/1 h 12 min/);
     assert.match(await text('#details'),/Locked/);
     await p.locator('#details img').evaluate(image=>image.decode());
@@ -74,6 +187,7 @@ if (out) fs.mkdirSync(out,{recursive:true});
     assert.notEqual(await p.locator('td').first().evaluate(el=>getComputedStyle(el).color),'rgb(0, 0, 0)');
     await snap('#details','xpeng');
     await patch({'sensor.xpeng_p7_battery':'unknown','binary_sensor.xpeng_p7_doors':'on','cover.xpeng_p7_windows':'unavailable'});
+    await checkAccess('Door open · Windows unknown',['Door open']);
     assert.equal(await text('.soc'),'—');
     assert.ok(await p.isVisible('table'));
     assert.match(await text('#details'),/Open/);
@@ -98,7 +212,7 @@ if (out) fs.mkdirSync(out,{recursive:true});
     assert.equal(await text('.schedule-link b'),'17:49');
     await close();
     await p.click('.tap input');
-    assert.equal(await text('.label'),'Schedule off');
+    assert.equal(await text('.label'),'Timer off');
     assert.equal(await text('.badge'),'Charging');
     await p.click('.edit');
     await p.selectOption('[name=hour]','00');
@@ -132,7 +246,57 @@ if (out) fs.mkdirSync(out,{recursive:true});
       assert.ok(!await p.isVisible('.flow'));
     }
     await snap('article','offline');
-    await p.evaluate(()=>card.setConfig({}));
+    await p.evaluate(()=>{window.rejectCalls=false; calls.length=0;});
+    await patch({[config.start_time]:'08:15:00','sensor.xpeng_p7_cabin_temperature':[32,'°C']});
+    assert.equal(await text('.cabin-start'),'Cool to 21°');
+    await p.click('.cabin-more');
+    assert.ok(!await p.isVisible('[name=driver_seat_heating]'));
+    await p.click('.stepper .more');
+    await p.click('[data-minutes="10"]');
+    await p.click('.finish');
+    assert.equal(await p.evaluate(()=>calls.length),0);
+    await p.click('.cabin-start');
+    assert.equal(await text('.cabin-start'),'Cool to 22°');
+    await patch({'climate.xpeng_p7_climate':'heat_cool','sensor.xpeng_p7_left_comfort_preon_countdown':[527,'s']});
+    assert.equal(await text('.cabin-start'),'Stop · 9 min');
+    await patch({'sensor.xpeng_p7_left_comfort_preon_countdown':'unavailable'});
+    assert.equal(await text('.cabin-start'),'Stop');
+    await p.click('.cabin-start');
+    await patch({'climate.xpeng_p7_climate':'off'});
+    await p.click('.defrost');
+    await patch({'binary_sensor.xpeng_p7_defrost':'on'});
+    assert.equal(await p.locator('.defrost').getAttribute('aria-pressed'),'true');
+    await p.click('.defrost');
+    assert.deepEqual(await p.evaluate(()=>calls),[
+      ['xpeng','climate_on',{vehicle_entity_id:'climate.xpeng_p7_climate',temperature:22,duration:10}],
+      ['xpeng','climate_off',{vehicle_entity_id:'climate.xpeng_p7_climate'}],
+      ['xpeng','defrost_on',{vehicle_entity_id:'climate.xpeng_p7_climate'}],
+      ['xpeng','defrost_off',{vehicle_entity_id:'climate.xpeng_p7_climate'}]
+    ]);
+    assert.equal(await text('.time'),'08:15');
+    await patch({'climate.xpeng_p7_climate':'unavailable'});
+    assert.ok(await p.isDisabled('.cabin-start'));
+    await patch({'binary_sensor.xpeng_p7_climate':'off','switch.xpeng_p7_front_defrost':'off'});
+    assert.ok(await p.isEnabled('.cabin-start'));
+    await p.click('.defrost');
+    assert.deepEqual(await p.evaluate(()=>calls.at(-1)),['switch','turn_on',{entity_id:'switch.xpeng_p7_front_defrost'}]);
+    await p.evaluate(()=>{
+      card.ha.states['select.xpeng_p7_driver_seat_heating']={state:'Off',attributes:{options:['Off','Heat 1']}};
+      card.hass=card.ha;
+    });
+    await p.click('.cabin-reading');
+    await p.selectOption('[name=driver_seat_heating]','Heat 1');
+    assert.deepEqual(await p.evaluate(()=>calls.at(-1)),['select','select_option',{entity_id:'select.xpeng_p7_driver_seat_heating',option:'Heat 1'}]);
+    await p.click('.finish');
+    await p.evaluate(()=>{window.rejectCalls=true;});
+    await p.click('.cabin-start');
+    assert.match(await text('.cabin-bar + .climate-report'),/unconfirmed/);
+    await p.evaluate(()=>{card.ha.services={};card.hass=card.ha;});
+    assert.ok(await p.isDisabled('.cabin-start'));
+    await p.evaluate(cfg=>card.setConfig({vehicle:cfg.vehicle,charger:cfg.charger}),config);
+    assert.ok(!await p.isVisible('.cabin-bar'));
+    assert.ok(await p.isVisible('.session'));
+    assert.ok(!await p.isVisible('.energy'));
     assert.ok(!await p.isVisible('.schedule'));
     await p.evaluate(()=>{card.hass={...card.ha,themes:{darkMode:false}}});
     await p.click('.half[data-panel=xpeng]');
