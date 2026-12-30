@@ -1,0 +1,5 @@
+type: custom:xpeng-charge-card
+vehicle: xpeng_p7
+charger: shelly_ev
+start_time: input_datetime.ev_charge_start
+schedule: automation.ev_scheduled_start
