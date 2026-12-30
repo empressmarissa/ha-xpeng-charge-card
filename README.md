@@ -66,8 +66,10 @@ Timed sessions use [Xpengtk climate services](https://xpengtoolkit.github.io/xpe
 | --- | --- |
 | Climate state | `climate.{vehicle}_climate` or `binary_sensor.{vehicle}_climate` |
 | Countdown | `sensor.{vehicle}_left_comfort_preon_countdown` in seconds |
-| Front defrost | `switch.{vehicle}_front_defrost` or `binary_sensor.{vehicle}_defrost` with `xpeng.defrost_on` and `xpeng.defrost_off` |
+| Front defrost | `climate.{vehicle}_climate` with the `defrost` and `none` presets, `switch.{vehicle}_front_defrost`, or `binary_sensor.{vehicle}_defrost` with `xpeng.defrost_on` and `xpeng.defrost_off` |
 | Seat and wheel heat | `select.{vehicle}_driver_seat_heating`, `select.{vehicle}_steering_wheel_heating` |
+
+If the front defrost button is missing, check **Developer tools → States** for your car’s climate entity. In [Xpengtk compact mode](https://xpengtoolkit.github.io/xpengtoolkit/reference/entities#compact-controllers-and-climate-modes), look for `defrost` and `none` under `preset_modes`. The button follows the reported `preset_mode` and stays disabled while the state is unknown. Turning off defrost clears the preset and leaves the charging schedule untouched.
 
 ## Explore the readings
 
