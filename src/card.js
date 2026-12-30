@@ -1,4 +1,4 @@
-// Home Assistant dashboard resource. Only schedule controls can call services.
+// Home Assistant dashboard resource. Scheduling and cabin controls are optional.
 (() => {
 'use strict';
 const CARD = /* CARD */;
@@ -78,6 +78,12 @@ function getModel(hass, config) {
   const open = car('doors','binary_sensor')?.state;
   const locked = car('door_lock','lock')?.state;
   const windows = car('windows','cover')?.state;
+  // A closed door alone does not confirm that the car is locked.
+  const doors = open === 'on' ? 'Open' : locked === 'jammed' ? 'Jammed' :
+    locked === 'unlocked' ? 'Unlocked' : open !== 'off' ? '—' :
+    locked === 'locked' ? 'Locked' : 'Closed';
+  const windowState = ['closed','open','opening','closing'].includes(windows)
+    ? windows[0].toUpperCase() + windows.slice(1) : '—';
   const cabin = numeric(car('cabin_temperature'),'°C');
   const tyres = ['front_left','front_right','rear_left','rear_right'].map(side => {
     const bar = numeric(car('tyre_pressure_'+side),'bar');
@@ -92,7 +98,7 @@ function getModel(hass, config) {
   const time = validTime ? rawTime.state.slice(0,5) : null;
   const available = !!time && ['on','off'].includes(toggle);
   const scheduled = config.start_time && config.schedule;
-  const description = mode === 'plugged' && available && enabled ? 'Scheduled start at ' + time :
+  const description = mode === 'plugged' && available && enabled ? 'Charging scheduled for ' + time :
     (mode === 'paused' || (!energy && !elapsed) ? note : '');
   return {
     mode, time, enabled, available, scheduled,
@@ -101,9 +107,7 @@ function getModel(hass, config) {
       level, range, target, tyres,
       remaining: chargingCar && minutes > 0 ? duration(minutes) : null,
       cabin: cabin == null ? '—' : Number(cabin.toFixed(1)) + ' °C',
-      doors: open === 'on' ? 'Open' : locked === 'unlocked' ? 'Unlocked' :
-        (open === 'off' && locked === 'locked' ? 'Locked' : open === 'off' ? 'Closed' : '—'),
-      windows: windows === 'closed' ? 'Closed' : windows === 'open' ? 'Open' : '—',
+      doors, windows: windowState,
       updated: updated('Vehicle update', timestamp, zone)
     },
     charger: {
@@ -114,6 +118,9 @@ function getModel(hass, config) {
   };
 }
 
+/* SKY */
+/* CLIMATE */
+
 class XpengChargeCard extends HTMLElement {
   constructor() {
     super();
@@ -121,6 +128,8 @@ class XpengChargeCard extends HTMLElement {
     root.innerHTML = CARD;
     const find = this.find = selector => root.querySelector(selector);
     this.shell = find('.shell');
+    this.cabin = new CabinControls(find);
+    this.updateSky = skyRenderer(find('.scene'));
     this.details = find('#details');
     this.editor = find('#timing').closest('dialog');
     this.form = find('#timing');
@@ -130,6 +139,11 @@ class XpengChargeCard extends HTMLElement {
       const explicit = this.ha?.themes?.darkMode;
       const mode = (explicit ?? this.media.matches) ? 'dark' : 'light';
       if (mode !== this.shell.dataset.mode) this.shell.dataset.mode = mode;
+      if (this.ha && this.config) {
+        const {states} = this.ha;
+        const weather = this.config.weather;
+        this.updateSky(states['sun.sun'], weather && states[weather]?.state, mode === 'dark');
+      }
     };
     for (const btn of root.querySelectorAll('[data-panel]')) {
       btn.onclick = () => {
@@ -173,6 +187,7 @@ class XpengChargeCard extends HTMLElement {
   }
   disconnectedCallback() {
     this.media.removeEventListener('change',this.syncTheme);
+    this.cabin.dialog.close();
     this.details.close();
     this.editor.close();
   }
@@ -183,13 +198,18 @@ class XpengChargeCard extends HTMLElement {
     if ((start_time || schedule) && (!/^input_datetime\.[a-z0-9_]+$/.test(start_time) ||
         !/^automation\.[a-z0-9_]+$/.test(schedule)))
       throw new Error('Set both start_time and schedule or omit both for display only.');
-    this.config = {vehicle, charger, start_time, schedule};
+    const {weather = 'weather.forecast_home'} = config;
+    if (weather !== false && (typeof weather !== 'string' || !/^weather\.[a-z0-9_]+$/.test(weather)))
+      throw new Error('Use a weather entity ID or set weather to false.');
+    this.config = {vehicle, charger, start_time, schedule, weather, climate:config.climate === true};
+    this.syncTheme();
+    this.cabin.configure(this.config);
     this.editor.close();
     this.details.close();
     this.signature = '';
     this.render();
   }
-  getCardSize() { return 6; }
+  getCardSize() { return this.config?.climate ? 7 : 6; }
   set hass(hass) {
     this.ha = hass;
     this.syncTheme();
@@ -197,14 +217,29 @@ class XpengChargeCard extends HTMLElement {
   }
   render(force = false) {
     if (!this.config || !this.ha) return;
+    this.cabin.render(this.ha);
     const m = getModel(this.ha,this.config);
     const signature = JSON.stringify(m);
     if (!force && signature === this.signature) return;
     this.signature = signature;
     this.model = m;
-    const { level, range } = m.vehicle;
-    const { power, label, symbol } = m.charger;
+    const { level, range, doors, windows } = m.vehicle;
+    const { power, label, symbol, energy } = m.charger;
     const find = this.find;
+    const doorLabel = {Open:'Door open', Closed:'Lock unknown', Jammed:'Lock jammed', '—':'Doors unknown'}[doors] || doors;
+    const windowLabel = windows === 'Open' ? 'Window open' :
+      windows === '—' ? 'Windows unknown' : 'Windows ' + windows.toLowerCase();
+    const doorStatus = find('.door-status');
+    const windowStatus = find('.window-status');
+    doorStatus.textContent = doorLabel;
+    doorStatus.classList.toggle('warning',['Open','Unlocked','Jammed'].includes(doors));
+    windowStatus.textContent = windowLabel;
+    windowStatus.classList.toggle('warning',windows !== 'Closed' && windows !== '—');
+    const status = doorLabel + ' · ' + windowLabel;
+    const vehicleButton = find('.art-targets [data-panel=xpeng]');
+    vehicleButton.title = status;
+    vehicleButton.setAttribute('aria-label','View XPENG vehicle details. ' + status);
+    find('.access-summary').setAttribute('aria-label',status + '. View XPENG vehicle details');
     this.shell.dataset.state = m.mode;
     this.shell.dataset.scheduled = String(m.enabled && m.available);
     this.shell.toggleAttribute('data-missing',level == null);
@@ -214,10 +249,17 @@ class XpengChargeCard extends HTMLElement {
     find('.meter').setAttribute('aria-label',level == null ? 'Battery unknown' : 'Battery '+level+'%');
     find('.power').innerHTML = power == null ? '—' : power+'<small> kW</small>';
     find('.badge').innerHTML = icon(symbol)+label;
+    find('.energy').hidden = !m.scheduled || energy == null;
+    find('.energy').textContent = energy == null ? '' : energy + ' kWh';
+    find('.session').hidden = !!m.scheduled;
     find('.session').textContent = m.session;
     find('.schedule').hidden = !m.scheduled;
-    find('.label').textContent = !m.available ? 'Schedule unavailable' : (m.enabled ? 'Scheduled start' : 'Schedule off');
+    find('.label').textContent = !m.available ? 'Timer unavailable' : (m.enabled ? 'Charge at' : 'Timer off');
+    find('.stamp').hidden = !m.available;
     find('.time').textContent = m.time || '—';
+    find('.edit').setAttribute('aria-label',m.available
+      ? 'Edit charging schedule, ' + m.time + (m.enabled ? ', enabled' : ', off')
+      : 'Charging schedule unavailable');
     this.toggle.checked = m.available && m.enabled;
     this.toggle.disabled = this.busy || !m.available;
     find('.edit').disabled = this.busy || !m.available;
@@ -253,7 +295,7 @@ class XpengChargeCard extends HTMLElement {
     [f.hour.value, f.minute.value] = this.model.time.split(':');
     f.enabled.checked = this.model.enabled;
     this.find('.note').classList.remove('error');
-    this.find('.note').textContent = 'Uses Home Assistant time. The switch controls the scheduled start only.';
+    this.find('.note').textContent = 'Charging starts at this time in Home Assistant. Turning the schedule off leaves a running charge alone.';
     this.editor.showModal();
     f.hour.focus();
   }
@@ -313,7 +355,7 @@ class XpengChargeCard extends HTMLElement {
 if (!customElements.get('xpeng-charge-card')) {
   customElements.define('xpeng-charge-card',XpengChargeCard);
   (window.customCards ||= []).push({
-    type:'xpeng-charge-card', name:'XPENG Garage', description:'P7+ and Shelly charging with scheduled start'
+    type:'xpeng-charge-card', name:'XPENG Garage', description:'P7+ and Shelly charger with scheduled charging'
   });
 }
 })();

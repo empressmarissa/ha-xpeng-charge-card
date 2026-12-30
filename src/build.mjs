@@ -9,6 +9,8 @@ const manifest = JSON.parse(read('../hacs.json'));
 const markup = read('card.html').replace('assets/profile.webp', () => image('profile.webp'));
 const template = '<style>' + read('card.css') + '</style>' + markup;
 const module = read('card.js')
+  .replace('/* SKY */', () => read('sky.js'))
+  .replace('/* CLIMATE */', () => read('climate.js'))
   .replace('/* PANELS */', () => read('panels.js'))
   .replace('/* STUDIO */', () => JSON.stringify(image('studio.webp')))
   .replace('/* CARD */', () => JSON.stringify(template));

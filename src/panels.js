@@ -10,6 +10,8 @@ function garagePanels(icon) {
 
   function vehicle(v) {
     const { level, range, target, remaining, tyres, doors, windows, cabin, updated } = v;
+    const doorIcon = {Locked:'lock', Unlocked:'unlocked', Open:'attention', Jammed:'attention'}[doors] || 'access-unknown';
+    const windowIcon = windows === 'Closed' ? 'windows' : windows === '—' ? 'access-unknown' : 'window-open';
     const info = remaining ? '<span>' + icon('clock') + remaining + ' left</span>' :
       (target != null && level != null && level >= target ? '<span>Target reached</span>' : '');
     const tyreData = '<table aria-label="Tyre pressure in bar"><thead><tr><th>Axle</th><th>Left</th><th>Right</th></tr></thead><tbody>' +
@@ -24,8 +26,8 @@ function garagePanels(icon) {
       ${level != null ? `<div class="limit"><span style="width:${level}%"></span>${target != null ? '<i style="left:' + target + '%"></i>' : ''}</div>` : ''}
       <div class="line goal"><span>${target == null ? '' : icon('flag') + 'Target ' + target + '%'}</span>${info}</div>
       <div class="metrics">
-        ${metric('lock', 'Doors', doors)}
-        ${metric('windows', 'Windows', windows)}
+        ${metric(doorIcon, 'Doors', doors)}
+        ${metric(windowIcon, 'Windows', windows)}
         ${metric('temp', 'Cabin', cabin)}
       </div>
       ${tyres.some(p=>p!=null) ? more('wheel', 'Tyre pressures', tyreData) : ''}
@@ -55,7 +57,7 @@ function garagePanels(icon) {
       ${current.some(amps=>amps!=null) ? more('waves', 'Current by phase', '<div class="phases">' + phaseRows +
         (limit ? '<p>Current limit per phase <b>' + limit + ' A</b></p>' : '') + '</div>') : ''}
       ${schedule ? `<button class="schedule-link" aria-haspopup="dialog">
-        ${icon('clock')}Scheduled start <b>${schedule}</b>${icon('next')}
+        ${icon('clock')}Charging schedule <b>${schedule}</b>${icon('next')}
       </button>` : ''}
       <div class="updated">${updated}</div>`;
   }
