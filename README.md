@@ -56,7 +56,7 @@ Set `weather: false` to keep the solar lighting and disable weather effects. A m
 
 Add `climate: true` to the card configuration to show the cabin controls. This setting is independent of the Shelly charging schedule.
 
-- Tap **Heat to** or **Cool to** to start a timed session. The default is 21 °C for 15 minutes. **Stop** appears when the car reports active climate control. The card shows time remaining only if the car reports a countdown.
+- While parked, tap **Heat to** or **Cool to** to start a timed session. The default is 21 °C for 15 minutes. **Stop** appears when the parked car reports active climate control. The card shows time remaining only if the car reports a countdown.
 - Tap the cabin reading or **•••** to set a temperature and a run time of 10, 15 or 20 minutes for the next start. These choices reset when you reload or reconfigure the card.
 - Front defrost and the seat and steering-wheel heat controls appear when their entities are available. These commands apply immediately.
 
@@ -70,6 +70,18 @@ Timed sessions use [Xpengtk climate services](https://xpengtoolkit.github.io/xpe
 | Seat and wheel heat | `select.{vehicle}_driver_seat_heating`, `select.{vehicle}_steering_wheel_heating` |
 
 If the front defrost button is missing, check **Developer tools → States** for your car’s climate entity. In [Xpengtk compact mode](https://xpengtoolkit.github.io/xpengtoolkit/reference/entities#compact-controllers-and-climate-modes), look for `defrost` and `none` under `preset_modes`. The button follows the reported `preset_mode` and stays disabled while the state is unknown. Turning off defrost clears the preset and leaves the charging schedule untouched.
+
+### When the car is in use
+
+![Read-only cabin status while driving, with the Shelly schedule still available](docs/in-use.png)
+
+**Car in use** replaces the cabin controls with climate status and cabin temperature. An open comfort menu closes. This leaves the driver’s climate settings alone. You can still view both detail panels and edit the Shelly schedule. When the car reports that it is parked, controls return even away from home.
+
+The card checks [Xpengtk driving sensors](https://xpengtoolkit.github.io/xpengtoolkit/reference/entities#range-trip-and-driving) for the configured vehicle. Drive, Reverse, Neutral, movement or a driving mode take priority over a conflicting Park reading. If available, [vehicle activity](https://github.com/xpengtoolkit/xpengtoolkit/blob/main/custom_components/xpeng/activity.py) also blocks controls when the car is switched on in Park (`on_in_p`).
+
+**Park status unknown** keeps the cabin read-only. In **Developer tools → States**, check for `sensor.{vehicle}_shift_state` reporting P, `sensor.{vehicle}_vehicle_mode` reporting Parked, or `sensor.{vehicle}_vehicle_activity` reporting asleep or charging. A zero reading on `sensor.{vehicle}_speed` alone is insufficient. If activity reports `not_answering` or `not_ready`, the controls stay hidden.
+
+This only affects commands sent through this card. It relies on the latest Home Assistant readings, which can lag behind the car.
 
 ## Explore the readings
 

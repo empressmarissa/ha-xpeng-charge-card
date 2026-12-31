@@ -238,7 +238,12 @@ tbody tr:first-child{background:var(--soft)}
 }
 
 /* Smart cabin controls */
-.cabin-bar{display:flex;align-items:center;margin:0 15px;gap:8px;min-height:67px;padding-bottom:3px;border-top:1px solid var(--hair)}
+.cabin-bar,.cabin-status{display:flex;align-items:center;margin:0 15px;gap:8px;min-height:67px;padding-bottom:3px;border-top:1px solid var(--hair)}
+.cabin-status{color:var(--sub);font-size:12px}
+.cabin-status svg{color:var(--sea);font-size:24px}
+.cabin-status b,.cabin-status strong{display:block;color:var(--fg);font-weight:650;font-size:15px;letter-spacing:-.25px}
+.cabin-status small{display:block;font:inherit}
+.cabin-status span:last-child{margin-left:auto;text-align:right;white-space:nowrap}
 .cabin-bar button,.stepper,.durations button,.finish{
   background:var(--soft);min-width:44px;min-height:44px;border-radius:13px;
   display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;font-weight:630;letter-spacing:-.2px
