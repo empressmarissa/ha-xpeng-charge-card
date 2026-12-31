@@ -31,18 +31,39 @@ function frontDefrost(hass, vehicle, climateId, targetId) {
   return sw || supported || legacy ? {active:false, command:null} : null;
 }
 
+// Movement takes priority over a lingering Park reading. A stopped car can
+// still be in gear, and a parked one may be away from home.
+function cabinRestriction(hass, vehicle) {
+  const read = key => String(hass.states['sensor.'+vehicle+'_'+key]?.state ?? '').trim().toLowerCase();
+  const gear = read('shift_state');
+  const mode = read('vehicle_mode');
+  const activity = read('vehicle_activity');
+  const speed = Math.abs(Number(read('speed')));
+  if (speed > 0 || ['d','r','n','drive','reverse','neutral','0','1','2'].includes(gear) ||
+      ['driving','2'].includes(mode) || ['driving','on_in_p'].includes(activity)) {
+    return 'Car in use';
+  }
+  const parked = ['p','park','3','4'].includes(gear) || ['parked','0'].includes(mode) ||
+    ['asleep','charging'].includes(activity);
+  if (!parked || ['not_answering','not_ready'].includes(activity)) return 'Park status unknown';
+  return '';
+}
+
 // Bind the climate row to the configured car. A service reply alone is not
 // evidence that the car has started. Always render the reported state.
 class CabinControls {
   constructor(find) {
     this.find = find;
     this.bar = find('.cabin-bar');
+    this.status = find('.cabin-status');
     this.dialog = find('.comfort');
     this.start = find('.cabin-start');
     this.defrost = find('.defrost');
     this.heaters = this.dialog.querySelectorAll('select');
     this.durations = this.dialog.querySelectorAll('[data-minutes]');
-    find('.cabin-reading').onclick = find('.cabin-more').onclick = () => this.dialog.showModal();
+    find('.cabin-reading').onclick = find('.cabin-more').onclick = () => {
+      if (!this.bar.hidden) this.dialog.showModal();
+    };
     find('.comfort .dismiss').onclick = find('.finish').onclick = () => this.dialog.close();
     find('.stepper .less').onclick = () => this.changeTarget(-1);
     find('.stepper .more').onclick = () => this.changeTarget(1);
@@ -70,7 +91,8 @@ class CabinControls {
   configure(config) {
     this.dialog.close();
     this.config = config;
-    this.bar.hidden = !config.climate;
+    this.bar.hidden = true;
+    this.status.hidden = true;
     this.target = 21;
     this.minutes = 15;
     this.busy = false;
@@ -90,7 +112,7 @@ class CabinControls {
   }
 
   async send(domain,service,data) {
-    if (this.busy || !this.config.climate) return;
+    if (this.busy || !this.config.climate || this.bar.hidden || cabinRestriction(this.hass,this.config.vehicle)) return;
     const config = this.config;
     this.busy = true;
     this.message('');
@@ -123,6 +145,20 @@ class CabinControls {
     const available = known && services?.climate_on && services?.climate_off;
     const temp = numeric(get('sensor','cabin_temperature'),'°C');
     const reading = temp == null ? '—' : Number(temp.toFixed(1)) + ' °C';
+    const restriction = cabinRestriction(hass,this.config.vehicle);
+    this.bar.hidden = !!restriction;
+    this.status.hidden = !restriction;
+    if (restriction) {
+      if (this.dialog.open) this.dialog.close();
+      this.defrostCommand = null;
+      this.message('');
+      const state = known ? (this.active ? 'Climate on' : 'Climate off') : 'Climate unknown';
+      for (const [selector,value] of [['b',restriction],['small',state],['strong',reading]]) {
+        const node = this.status.querySelector(selector);
+        if (node.textContent !== value) node.textContent = value;
+      }
+      return;
+    }
     const timer = get('sensor','left_comfort_preon_countdown');
     const seconds = timer?.attributes?.active === false ? null : numeric(timer,'s');
     const suffix = seconds > 0 ? ' · '+Math.ceil(seconds/60)+' min' : '';

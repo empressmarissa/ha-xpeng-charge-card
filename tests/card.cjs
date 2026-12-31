@@ -41,6 +41,7 @@ if (out) fs.mkdirSync(out,{recursive:true});
       card.setConfig(cfg);
       update({
         'sensor.xpeng_p7_battery':[64,'%'], 'sensor.xpeng_p7_range':[286,'km'],
+        'sensor.xpeng_p7_shift_state':'P',
         'number.xpeng_p7_charge_limit':[80,'%'], 'sensor.xpeng_p7_charge_time_remaining':[72,'min'],
         'binary_sensor.xpeng_p7_doors':'off','lock.xpeng_p7_door_lock':'locked','cover.xpeng_p7_windows':'closed',
         'binary_sensor.xpeng_p7_plugged_in':'on','sensor.xpeng_p7_cabin_temperature':[18,'°C'],
@@ -352,6 +353,107 @@ if (out) fs.mkdirSync(out,{recursive:true});
     await defrost.click();
     assert.deepEqual(await p.evaluate(()=>calls.at(-1)),['switch','turn_off',{entity_id:'switch.xpeng_p7_front_defrost'}]);
     assert.equal(await p.evaluate(()=>calls.length),4);
+
+    // The car can be parked away from home with a timed climate session running.
+    await p.setViewportSize({width:390,height:745});
+    await p.evaluate(()=>{
+      calls.length=0;
+      card.ha.themes.darkMode=true;
+      card.ha.services.xpeng={climate_on:{},climate_off:{}};
+      delete card.ha.states['switch.xpeng_p7_front_defrost'];
+      card.ha.states['select.xpeng_p7_steering_wheel_heating']={state:'Off',attributes:{options:['Off','Heat 1']}};
+      update({'device_tracker.xpeng_p7':'not_home','sensor.other_vehicle_mode':'Driving',
+        'sensor.shelly_ev_charger_state':'charger_free','binary_sensor.xpeng_p7_plugged_in':'off',
+        'binary_sensor.xpeng_p7_doors':'off','cover.xpeng_p7_windows':'closed',
+        'sensor.shelly_ev_power':[0,'W'],'sensor.xpeng_p7_cabin_temperature':[21.5,'°C'],
+        'sensor.xpeng_p7_vehicle_mode':'Parked','sensor.xpeng_p7_speed':[0,'km/h']});
+    });
+    await setPreset('none',['none','defrost'],'heat_cool');
+    assert.equal(await text('.cabin-start'),'Stop');
+    await p.click('.cabin-more');
+    assert.ok(await p.isVisible('.comfort'));
+    // Drive selected at zero speed, even when the last reported mode is still Parked.
+    await patch({'sensor.xpeng_p7_shift_state':'D'});
+    assert.ok(!await p.isVisible('.comfort'),'Close cabin settings when a drive starts');
+    assert.ok(!await p.isVisible('.cabin-bar'));
+    assert.ok(await p.isVisible('.cabin-status'));
+    assert.match(await text('.cabin-status'),/Car in use/);
+    assert.match(await text('.cabin-status'),/21.5 °C/);
+    assert.ok(!await p.getByRole('button',{name:'Stop'}).isVisible());
+    assert.ok(!await defrost.isVisible());
+    assert.equal(await p.locator('.cabin-status :is(button,input,select)').count(),0);
+    // Even a late event from the previous controls must never send a command.
+    await p.evaluate(()=>{
+      for (const selector of ['.cabin-reading','.cabin-more','.cabin-start','.defrost'])
+        card.find(selector).click();
+      for (const select of card.shadowRoot.querySelectorAll('.comfort select'))
+        select.dispatchEvent(new Event('change'));
+    });
+    assert.ok(!await p.isVisible('.comfort'));
+    assert.equal(await p.evaluate(()=>calls.length),0);
+    await carButton.click();
+    assert.match(await text('#details'),/21.5 °C/);
+    await close();
+    await p.click('.edit');
+    await p.selectOption('[name=minute]','45');
+    await p.click('[type=submit]');
+    assert.deepEqual(await p.evaluate(()=>calls),[
+      ['input_datetime','set_datetime',{entity_id:config.start_time,time:'08:45:00'}]
+    ]);
+    assert.ok(await p.isEnabled('.tap input'));
+    assert.ok(!await p.isVisible('.report'));
+    await snap('article','in-use');
+    await setPreset('none');
+    assert.match(await text('.cabin-status'),/Climate off/);
+    assert.ok(!await p.isVisible('.cabin-bar'));
+    await patch({'sensor.xpeng_p7_shift_state':'P'});
+    assert.ok(await p.isVisible('.cabin-start'));
+    assert.equal(await text('.cabin-start'),'Cool to 21°');
+    assert.ok(await defrost.isEnabled());
+    // Check the latest entity states at dispatch, even before a re-render.
+    await p.evaluate(()=>{
+      card.ha.states['sensor.xpeng_p7_shift_state'].state='R';
+      card.find('.cabin-start').click();
+      card.find('.defrost').click();
+      card.ha.states['sensor.xpeng_p7_shift_state'].state='P';
+    });
+    assert.equal(await p.evaluate(()=>calls.length),1);
+    await p.setViewportSize({width:320,height:605});
+    await environment(25,true,'sunny',false);
+    for (const [field,state] of [['shift_state','R'],['shift_state','N'],['shift_state','1'],
+      ['speed',[2,'mph']],['vehicle_mode','Driving'],['vehicle_mode','2'],
+      ['vehicle_activity','on_in_p'],['vehicle_activity','driving']]) {
+      await patch({['sensor.xpeng_p7_'+field]:state});
+      assert.ok(await p.isVisible('.cabin-status'),field+' '+state);
+      assert.match(await text('.cabin-status'),/Car in use/);
+      if (state==='R') await snap('article','in-use-light');
+      await patch({'sensor.xpeng_p7_shift_state':'P','sensor.xpeng_p7_vehicle_mode':'Parked',
+        'sensor.xpeng_p7_speed':0,'sensor.xpeng_p7_vehicle_activity':'awake'});
+      assert.ok(await p.isVisible('.cabin-start'));
+    }
+    // Zero speed alone cannot distinguish parking from waiting at a red light.
+    await patch({'sensor.xpeng_p7_shift_state':'unknown','sensor.xpeng_p7_vehicle_mode':'unavailable',
+      'sensor.xpeng_p7_vehicle_activity':'unknown'});
+    assert.ok(!await p.isVisible('.cabin-bar'));
+    assert.match(await text('.cabin-status'),/Park status unknown/);
+    await patch({'sensor.xpeng_p7_vehicle_mode':'Parked'});
+    assert.ok(await p.isEnabled('.cabin-start'));
+    assert.ok(!await p.isVisible('.cabin-status'));
+    await patch({'sensor.xpeng_p7_vehicle_activity':'not_answering'});
+    assert.ok(!await p.isVisible('.cabin-bar'));
+    await p.evaluate(()=>{
+      for (const id of ['shift_state','vehicle_mode','vehicle_activity','speed'])
+        delete card.ha.states['sensor.xpeng_p7_'+id];
+      card.hass=card.ha;
+    });
+    assert.match(await text('.cabin-status'),/Park status unknown/);
+    assert.ok(!await p.isVisible('.cabin-bar'));
+    await patch({'sensor.xpeng_p7_vehicle_activity':'charging'});
+    assert.ok(await p.isEnabled('.cabin-start'));
+    await patch({'sensor.xpeng_p7_shift_state':'D'});
+    await p.evaluate(cfg=>card.setConfig(cfg),config);
+    assert.ok(!await p.isVisible('.cabin-status'));
+    assert.ok(!await p.isVisible('.cabin-bar'));
     assert.deepEqual(errors,[]);
     console.log('Card checks passed.');
   }finally{await b.close();}

@@ -7,6 +7,7 @@
       <symbol id="more" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></g></symbol>
       <symbol id="seat" viewBox="0 0 24 24"><path d="M4.5 2q2.1-.4 2.4 1.3L7.2 6l-3.5.7L3 4q-.4-1.6 1.5-2ZM4.5 9.6Q7 8.5 8 11l1.9 5 7.4-1.4c3.5-.7 5.6 3.6 2 4.3l-10.1 2q-2.7.5-3.3-2.1L3.8 12q-.5-1.9.7-2.4Z"/><path stroke-width="1.55" d="M12 11c2-3-1.7-4 .2-7m3.4 7c2-3-1.7-4 .2-7m3.4 7c2-3-1.7-4 .2-7"/></symbol>
       <symbol id="stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" stroke="none" fill="currentColor"/></symbol>
+      <symbol id="steering" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M2.8 10.1q9.2-3.8 18.4 0M3 12q7.3.2 7.3 9.3M21 12q-7.3.2-7.3 9.3"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></symbol>
       <symbol id="hold" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M10 10Q5-1 15 3q3 2-1 6M14 10q11-5 7 5-2 3-6-1M14 14q5 11-5 7-3-2 1-6M10 14q-11 5-7-5 2-3 6 1"/></symbol>
       <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
       <symbol id="minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
@@ -215,6 +216,11 @@
       </div>
     </div>
     <p role="status" class="report" hidden></p>
+    <div class="cabin-status" role="status" hidden>
+      <svg aria-hidden="true"><use href="#steering"/></svg>
+      <span><b></b><small></small></span>
+      <span>Cabin<strong></strong></span>
+    </div>
     <div class="cabin-bar" role="group" aria-label="Cabin climate controls" hidden>
       <button type="button" class="cabin-reading" aria-haspopup="dialog">
         <svg><use href="#temp"/></svg><span>Cabin<b></b></span>
