@@ -1,6 +1,6 @@
 # XPENG Garage
 
-A Home Assistant dashboard card for the XPENG P7+ and Shelly EVE01. See battery level, range, charger status, power and session energy at a glance. Tap the car or the charger to open its details.
+A Home Assistant dashboard card for the XPENG P7+ and Shelly EVE01. See battery level, range, charger status, power and session energy at a glance. Tap the car for vehicle details or the charger to start or stop charging.
 
 ![XPENG Garage showing scheduled charging under Shelly and separate cabin controls](docs/garage.png)
 
@@ -31,12 +31,27 @@ Find the entity IDs under **Settings → Devices & services → Entities**. The 
 | `charger` | For `sensor.shelly_ev_charger_state` and `sensor.shelly_ev_power`, use `shelly_ev`. |
 | `start_time` | The full ID of a time-only `input_datetime` helper. |
 | `schedule` | The full ID of the automation that starts charging at the helper's time. |
+| `charging_switch` | Optional Shelly switch ID, `true` for the standard ID, or `false` to hide manual charging. |
 
-**For a read-only card, omit `start_time`, `schedule` and `climate`.**
+**For a read-only card, omit `start_time`, `schedule`, `charging_switch` and `climate`.**
 
 Tap **Charge at** or the time inside the Shelly panel to edit your charging schedule. The time picker updates your existing helper in Home Assistant time. The switch enables or disables future triggers of the automation. Switching it off leaves a running charge alone. Use a dedicated charging automation because the switch affects every trigger in that automation.
 
 The card uses your existing Home Assistant integrations and session. The artwork is bundled in the dashboard module.
+
+## Manual charging
+
+Tap **Shelly** or the wall charger in the illustration. Use **Start charging** to charge now or **Stop charging** to end the current session. Each tap sends one command to the [Shelly charging switch](https://github.com/home-assistant/core/blob/dev/homeassistant/components/shelly/switch.py). Your scheduled time and automation stay unchanged, so the next scheduled start can still run.
+
+With a schedule configured, the card looks for `switch.{charger}_charging` automatically. For a renamed switch, use the full ID of the **Charging** switch on the Shelly device. For example, add this line to the card configuration.
+
+```yaml
+charging_switch: switch.garage_wallbox_charging
+```
+
+Without a schedule, set `charging_switch: true` or provide the switch ID to enable manual control. Set `charging_switch: false` to keep only the schedule.
+
+The button waits for Home Assistant to confirm the switch change. Check the power reading to see if the car is drawing power. The car can still pause charging or enforce its charge limit. Controls stay disabled while unplugged, offline, in a fault state or missing a reliable switch reading.
 
 ## Garage sky and weather
 
@@ -90,7 +105,9 @@ The caption below the car shows the latest door and window readings. An open doo
 - Tap **XPENG P7+** to see the charge target, time remaining, doors, windows and cabin temperature. Expand **Tyre pressures** to check all four wheels.
 - Tap **Shelly** to see energy and duration for the charging session. Expand **Current by phase** to check each phase against the configured current limit.
 
-![Vehicle and charger detail panels with simulated readings](docs/details.png)
+| Vehicle | Plugged in | Charging |
+| --- | --- | --- |
+| ![Vehicle details](docs/details.png) | ![Start charging](docs/shelly-start.png) | ![Stop charging](docs/shelly-stop.png) |
 
 <details>
 <summary>Expected entity names</summary>
@@ -105,6 +122,7 @@ Replace `{vehicle}` and `{charger}` with the prefixes from your configuration. M
 | Tyres | `sensor.{vehicle}_tyre_pressure_front_left` and the corresponding `front_right`, `rear_left` and `rear_right` sensors |
 | Vehicle timestamp | `sensor.{vehicle}_last_data_update` |
 | Charger | `sensor.{charger}_charger_state`, `sensor.{charger}_power` |
+| Manual charging | `switch.{charger}_charging` or the configured `charging_switch` |
 | Session | `sensor.{charger}_session_energy`, `sensor.{charger}_session_duration` |
 | Current | `number.{charger}_current_limit`, `sensor.{charger}_phase_a_current`, `sensor.{charger}_phase_b_current`, `sensor.{charger}_phase_c_current` |
 

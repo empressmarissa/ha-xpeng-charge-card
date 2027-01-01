@@ -48,6 +48,7 @@ if (out) fs.mkdirSync(out,{recursive:true});
         'sensor.xpeng_p7_last_data_update':stamp, 'sensor.xpeng_p7_tyre_pressure_front_left':[260,'kPa'],
         'sensor.xpeng_p7_tyre_pressure_front_right':[2.6,'bar'], 'sensor.xpeng_p7_tyre_pressure_rear_left':[270,'kPa'],
         'sensor.xpeng_p7_tyre_pressure_rear_right':[270,'kPa'],
+        'switch.shelly_ev_charging':'on',
         'sensor.shelly_ev_power':[10800,'W'], 'sensor.shelly_ev_charger_state':'charger_charging',
         'sensor.shelly_ev_session_energy':[12.4,'kWh'],'sensor.shelly_ev_session_duration':[70,'min'],
         'number.shelly_ev_current_limit':[16,'A'],
@@ -72,7 +73,7 @@ if (out) fs.mkdirSync(out,{recursive:true});
     assert.ok(!await p.isVisible('.session'));
     assert.ok(!await p.isVisible('.cabin-bar'));
     await p.evaluate(cfg=>{
-      card.ha.services={xpeng:{climate_on:{},climate_off:{},defrost_on:{},defrost_off:{}}};
+      card.ha.services={switch:{turn_on:{},turn_off:{}},xpeng:{climate_on:{},climate_off:{},defrost_on:{},defrost_off:{}}};
       card.setConfig({...cfg,climate:true});
       update({'climate.xpeng_p7_climate':'off','binary_sensor.xpeng_p7_defrost':'off'});
     },config);
@@ -454,6 +455,148 @@ if (out) fs.mkdirSync(out,{recursive:true});
     await p.evaluate(cfg=>card.setConfig(cfg),config);
     assert.ok(!await p.isVisible('.cabin-status'));
     assert.ok(!await p.isVisible('.cabin-bar'));
+    // The popup controls only Shelly's switch. The time helper, automation and
+    // vehicle controls are independent, even when the XPENG is away.
+    const manual = p.locator('#details .charge-now');
+    const shelly = () => p.click('.charger-info');
+    const sw = 'switch.shelly_ev_charging';
+    const stateId = 'sensor.shelly_ev_charger_state';
+    const switchCalls = () => p.evaluate(()=>calls.slice());
+    await p.evaluate(cfg=>{
+      calls.length=0;
+      card.ha.services.switch = {turn_on:{},turn_off:{}};
+      card.ha.themes.darkMode = true;
+      card.setConfig({...cfg,climate:true});
+    },config);
+    await patch({[sw]:'off',[stateId]:'charger_insert',[config.start_time]:'02:30:00',
+      [config.schedule]:'on','sensor.shelly_ev_power':[0,'W'],'binary_sensor.xpeng_p7_plugged_in':'on',
+      'sensor.shelly_ev_phase_a_current':[0,'A'],'sensor.shelly_ev_phase_b_current':[0,'A'],
+      'sensor.shelly_ev_phase_c_current':[0,'A']});
+    await p.setViewportSize({width:390,height:745});
+    await shelly();
+    assert.equal((await manual.innerText()).trim(),'Start charging');
+    assert.ok(await manual.isEnabled());
+    assert.match(await text('.charger-note'),/02:30/);
+    await snap('#details','shelly-start');
+    await p.click('summary');
+    await manual.click();
+    assert.ok(await manual.isDisabled());
+    await manual.evaluate(n=>n.click());
+    assert.deepEqual(await switchCalls(),[['switch','turn_on',{entity_id:sw}]]);
+    assert.equal(await text('.badge'),'Plugged in');
+    await patch({[stateId]:'charger_charging','sensor.shelly_ev_power':[10800,'W'],
+      'sensor.shelly_ev_phase_a_current':[15.7,'A'],'sensor.shelly_ev_phase_b_current':[15.6,'A'],
+      'sensor.shelly_ev_phase_c_current':[15.7,'A']});
+    await p.getByRole('button',{name:'Stop charging',exact:true}).waitFor();
+    assert.ok(await p.isVisible('.phase'));
+    await snap('#details','shelly-stop');
+    await manual.click();
+    assert.ok(await manual.isDisabled());
+    await patch({[stateId]:'charger_pause','sensor.shelly_ev_power':[0,'W']});
+    await p.getByRole('button',{name:'Start charging',exact:true}).waitFor();
+    assert.deepEqual(await switchCalls(),[['switch','turn_on',{entity_id:sw}],['switch','turn_off',{entity_id:sw}]]);
+    assert.equal(await text('.schedule-link b'),'02:30');
+    assert.ok(await p.isChecked('.tap input'));
+    await p.click('.schedule-link');
+    await p.click('.cancel');
+    assert.ok(await p.isVisible('.phase'));
+    await close();
+    await p.setViewportSize({width:320,height:605});
+    await p.evaluate(()=>{card.ha.themes.darkMode=false; update({});});
+    await shelly();
+    await snap('#details','shelly-light');
+    assert.ok(await manual.evaluate(n=>n.clientHeight>=44));
+    assert.ok(await p.locator('#details').evaluate(n=>n.scrollWidth===n.clientWidth));
+    // Reject optimistic flips, unavailable switches and stale actions.
+    await p.evaluate(()=>{calls.length=0; window.rejectCalls=true;});
+    await manual.click();
+    assert.match(await text('.charge-report'),/unconfirmed/);
+    assert.ok(await manual.isEnabled());
+    await p.evaluate(()=>{
+      window.rejectCalls=false;
+      calls.length=0;
+      card.ha.states['sensor.shelly_ev_charger_state'].state='charger_free';
+      card.find('.charge-now').click();
+    });
+    for (const status of ['charger_free','charger_fault','charger_free_fault','unexpected','unknown','unavailable']) {
+      await patch({[stateId]:status});
+      assert.ok(await manual.isDisabled(),status);
+      await manual.evaluate(n=>n.click());
+    }
+    await patch({[stateId]:'charger_charging',[sw]:'off'});
+    assert.ok(await manual.isDisabled());
+    for (const value of ['unknown','unavailable']) {
+      await patch({[stateId]:'charger_insert',[sw]:value});
+      assert.ok(await manual.isDisabled());
+    }
+    await p.evaluate(()=>{delete card.ha.states['switch.shelly_ev_charging']; update({});});
+    assert.ok(await manual.isDisabled());
+    assert.ok(await p.isEnabled('.schedule-link'));
+    await patch({[sw]:'on',[stateId]:'charger_wait'});
+    assert.equal((await manual.innerText()).trim(),'Stop charging');
+    await p.evaluate(()=>{card.ha.connected=false; update({});});
+    assert.ok(await manual.isDisabled());
+    await p.evaluate(()=>{card.ha.connected=true; delete card.ha.services.switch.turn_off; update({});});
+    assert.ok(await manual.isDisabled());
+    await p.evaluate(({sw,stateId})=>{
+      card.ha.services.switch.turn_off={};
+      card.ha.entities={[sw]:{device_id:'wrong'},[stateId]:{device_id:'charger'}};
+      update({});
+    },{sw,stateId});
+    assert.ok(await manual.isDisabled());
+    assert.match(await text('.charge-report'),/different device/);
+    assert.deepEqual(await switchCalls(),[]);
+    await close();
+    await p.evaluate(()=>{delete card.ha.entities;});
+    const display = {vehicle:config.vehicle,charger:config.charger};
+    for (const cfg of [display,{...config,charging_switch:false}]) {
+      await p.evaluate(cfg=>card.setConfig(cfg),cfg);
+      await shelly();
+      assert.equal(await manual.count(),0);
+      await close();
+    }
+    await assert.rejects(p.evaluate(cfg=>card.setConfig({...cfg,charging_switch:'automation.other'}),config),/switch entity/);
+    const alt = 'switch.wallbox_charge';
+    await p.evaluate(cfg=>{
+      card.setConfig(cfg);
+      window.serviceBefore = card.ha.callService;
+      card.ha.callService=async(...args)=>{calls.push(args);};
+    },{...display,charging_switch:alt});
+    await patch({[stateId]:'charger_end',[alt]:'off'});
+    await shelly();
+    assert.equal(await p.locator('.schedule-link').count(),0);
+    await manual.click();
+    await p.waitForFunction(()=>card.pendingCharge?.sent);
+    assert.ok(await manual.isDisabled(),'Wait for Shelly to confirm the new switch state');
+    assert.equal(await text('.badge'),'Complete');
+    assert.deepEqual(await switchCalls(),[['switch','turn_on',{entity_id:alt}]]);
+    await patch({[alt]:'on',[stateId]:'charger_charging'});
+    assert.ok(await manual.isEnabled());
+    assert.equal((await manual.innerText()).trim(),'Stop charging');
+    // A service reply without a switch update must time out, with no retry.
+    await p.clock.install();
+    await manual.click();
+    await p.clock.fastForward(12500);
+    assert.ok(await manual.isEnabled());
+    assert.match(await text('.charge-report'),/unconfirmed/);
+    assert.deepEqual(await switchCalls(),[
+      ['switch','turn_on',{entity_id:alt}], ['switch','turn_off',{entity_id:alt}]
+    ]);
+    await manual.click();
+    await p.evaluate(cfg=>{card.ha.callService=window.serviceBefore;card.setConfig(cfg);},config);
+    await p.clock.fastForward(12500);
+    assert.ok(!await p.isVisible('#details'));
+    await shelly();
+    assert.ok(await manual.isEnabled());
+    await close();
+    await p.evaluate(cfg=>card.setConfig(cfg),{...display,charging_switch:true});
+    await patch({[sw]:'off',[stateId]:'charger_insert'});
+    await shelly();
+    assert.ok(await manual.isEnabled());
+    assert.equal(await p.locator('.schedule-link').count(),0);
+    assert.equal(await p.locator('.charge-report').count(),0);
+    await close();
+    console.log('Passed Shelly manual charging, schedule isolation, state checks and read-only mode.');
     assert.deepEqual(errors,[]);
     console.log('Card checks passed.');
   }finally{await b.close();}
