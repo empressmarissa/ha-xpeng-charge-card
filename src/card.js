@@ -55,6 +55,39 @@ function updated(prefix, value, zone) {
   }
   return prefix + ' · ' + dateFormat.format(ms);
 }
+
+// The Shelly charging switch authorizes the session. The power and status
+// sensors still describe what the car is actually doing.
+function chargeControl(hass, config) {
+  const id = config.charging_switch;
+  if (!id) return null;
+  const sensor = 'sensor.'+config.charger+'_charger_state';
+  const state = hass.states[sensor]?.state;
+  const value = hass.states[id]?.state;
+  const device = hass.entities?.[sensor]?.device_id;
+  const target = hass.entities?.[id]?.device_id;
+  if (device && target && device !== target) {
+    return {reason:'The charging switch belongs to a different device.'};
+  }
+  if (!['charger_insert','charger_pause','charger_wait','charger_end','charger_charging'].includes(state)) {
+    return {value, label:state === 'charger_free' ? 'Start charging' : 'Unavailable'};
+  }
+  if (!['on','off'].includes(value)) {
+    return {reason:'Check the Shelly charging switch in Home Assistant.'};
+  }
+  // The switch and the state sensor may update in separate HA events.
+  if (state === 'charger_charging' && value === 'off') {
+    return {value, conflict:true, reason:'Shelly reports charging while its switch is off. Check the charger.'};
+  }
+  const service = value === 'on' ? 'turn_off' : 'turn_on';
+  const label = value === 'on' ? 'Stop charging' : 'Start charging';
+  if (hass.connected === false || typeof hass.callService !== 'function' ||
+      (hass.services && !hass.services.switch?.[service])) {
+    return {value, label, reason:'Charging controls are unavailable in Home Assistant.'};
+  }
+  return {value, label, service};
+}
+
 function getModel(hass, config) {
   const entities = hass.states;
   const car = (field, domain='sensor') => entities[domain+'.'+config.vehicle+'_'+field];
@@ -111,6 +144,7 @@ function getModel(hass, config) {
       updated: updated('Vehicle update', timestamp, zone)
     },
     charger: {
+      control: chargeControl(hass, config),
       label, symbol, power, energy, duration: elapsed, current, limit, description,
       schedule: available ? (enabled ? time : 'Off') : null,
       updated: offline ? 'Shelly is offline' : updated('Power update', ev('power')?.last_updated, zone)
@@ -161,6 +195,8 @@ class XpengChargeCard extends HTMLElement {
     }
     find('#detail-body').onclick = event => {
       if (event.target.closest('.schedule-link')) this.editTime();
+      const button = event.target.closest('.charge-now');
+      if (button && !button.disabled) this.changeCharging(button.dataset.service);
     };
     find('.edit').onclick = () => this.editTime();
     find('.cancel').onclick = () => this.editor.close();
@@ -187,6 +223,7 @@ class XpengChargeCard extends HTMLElement {
   }
   disconnectedCallback() {
     this.media.removeEventListener('change',this.syncTheme);
+    this.clearCharge();
     this.cabin.dialog.close();
     this.details.close();
     this.editor.close();
@@ -197,11 +234,18 @@ class XpengChargeCard extends HTMLElement {
       throw new Error('Use entity prefixes without the domain.');
     if ((start_time || schedule) && (!/^input_datetime\.[a-z0-9_]+$/.test(start_time) ||
         !/^automation\.[a-z0-9_]+$/.test(schedule)))
-      throw new Error('Set both start_time and schedule or omit both for display only.');
+      throw new Error('Set both start_time and schedule or omit both.');
     const {weather = 'weather.forecast_home'} = config;
     if (weather !== false && (typeof weather !== 'string' || !/^weather\.[a-z0-9_]+$/.test(weather)))
       throw new Error('Use a weather entity ID or set weather to false.');
-    this.config = {vehicle, charger, start_time, schedule, weather, climate:config.climate === true};
+    // Preserve display-only configurations. Scheduled cards already control
+    // this charger and can use the integration's standard switch name.
+    const manual = config.charging_switch ?? !!schedule;
+    if (typeof manual !== 'boolean' && (typeof manual !== 'string' || !/^switch\.[a-z0-9_]+$/.test(manual)))
+      throw new Error('Use a charging switch entity ID or set charging_switch to true or false.');
+    const charging_switch = manual === true ? 'switch.'+charger+'_charging' : manual;
+    this.clearCharge();
+    this.config = {vehicle, charger, charging_switch, start_time, schedule, weather, climate:config.climate === true};
     this.syncTheme();
     this.cabin.configure(this.config);
     this.editor.close();
@@ -219,6 +263,9 @@ class XpengChargeCard extends HTMLElement {
     if (!this.config || !this.ha) return;
     this.cabin.render(this.ha);
     const m = getModel(this.ha,this.config);
+    const control = m.charger.control;
+    if (this.pendingCharge?.sent && control?.value === this.pendingCharge.target && !control.conflict) this.clearCharge();
+    if (this.chargeMessage && control?.value !== this.model?.charger.control?.value) this.chargeMessage = '';
     const signature = JSON.stringify(m);
     if (!force && signature === this.signature) return;
     this.signature = signature;
@@ -265,16 +312,49 @@ class XpengChargeCard extends HTMLElement {
     find('.edit').disabled = this.busy || !m.available;
     if (this.details.open) this.renderDetail();
   }
+  clearCharge(message = '') {
+    clearTimeout(this.pendingCharge?.timer);
+    this.pendingCharge = null;
+    this.chargeMessage = message;
+  }
+
+  async changeCharging(service) {
+    if (!this.details.open || this.panel !== 'shelly' || this.editor.open || this.pendingCharge ||
+        !service || service !== chargeControl(this.ha, this.config)?.service) return;
+    const id = this.config.charging_switch;
+    const pending = this.pendingCharge = {target:service === 'turn_on' ? 'on' : 'off'};
+    this.chargeMessage = '';
+    this.renderDetail();
+    const failed = () => {
+      if (this.pendingCharge !== pending) return;
+      this.clearCharge('Command unconfirmed. Check the Shelly charging switch in Home Assistant.');
+      if (this.details.open) this.renderDetail();
+    };
+    pending.timer = setTimeout(failed, 12000);
+    try {
+      await this.ha.callService('switch', service, {entity_id:id});
+      // A successful call can precede the switch update. Give a second tap
+      // time to land on the disabled button before offering the reverse action.
+      setTimeout(() => {
+        if (this.pendingCharge !== pending) return;
+        pending.sent = true;
+        this.render(true);
+      }, 600);
+    } catch {
+      failed();
+    }
+  }
+
   renderDetail() {
     const vehicle = this.panel === 'xpeng';
-    const html = vehicle ? views.vehicle(this.model.vehicle) : views.charger(this.model.charger);
+    const html = vehicle ? views.vehicle(this.model.vehicle) : views.charger(this.model.charger, this.pendingCharge, this.chargeMessage);
     if (html === this.panelHTML) return;
     this.panelHTML = html;
     const body = this.find('#detail-body');
     const expanded = this.visiblePanel === this.panel && !!body.querySelector('details[open]');
     this.visiblePanel = this.panel;
     const selected = this.shadowRoot.activeElement;
-    const focus = selected?.closest('summary,.schedule-link');
+    const focus = selected?.closest('summary,.schedule-link,.charge-now');
     this.find('#detail-heading').innerHTML = vehicle ? icon('xpeng')+'XPENG P7+' : icon('cable')+'Shelly charger';
     const image = body.querySelector('img') || new Image();
     // Never initiate an external image request, even during a reading update.
@@ -286,7 +366,8 @@ class XpengChargeCard extends HTMLElement {
     }
     if (expanded && body.querySelector('details')) body.querySelector('details').open = true;
     if (focus && !this.editor.open)
-      body.querySelector(focus.matches('summary') ? 'summary' : '.schedule-link')?.focus({preventScroll:true});
+      body.querySelector(focus.matches('summary') ? 'summary' :
+        focus.matches('.charge-now') ? '.charge-now' : '.schedule-link')?.focus({preventScroll:true});
   }
   editTime() {
     if (this.busy || !this.model.available) return;

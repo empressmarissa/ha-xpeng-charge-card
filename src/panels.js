@@ -34,7 +34,17 @@ function garagePanels(icon) {
       <div class="updated">${updated}</div>`;
   }
 
-  function charger(c) {
+  function chargeButton(control, pending) {
+    if (!control) return '';
+    const action = pending ? '' : control.service;
+    const label = pending ? (pending.target === 'on' ? 'Starting…' : 'Stopping…') : control.label || 'Unavailable';
+    const glyph = action === 'turn_off' ? icon('stop') : action === 'turn_on' ? icon('bolt') : '';
+    return `<button type="button" class="charge-now" data-service="${action || ''}" ${action ? '' : 'disabled'}>
+      ${glyph}${label}</button>`;
+  }
+
+  function charger(c, pending, message) {
+    const report = message || (!pending && c.control?.reason);
     const { label, symbol, power, energy, duration, current, limit, description, schedule, updated } = c;
     const phaseRows = current.map((amps, i) => `
       <div class="phase">
@@ -46,8 +56,10 @@ function garagePanels(icon) {
         <div class="unit-art" aria-hidden="true"><i></i>${icon('bolt')}</div>
         <div><span class="state">${icon(symbol)}${label}</span>
           <b>${power == null ? '—' : power + '<small> kW</small>'}</b>
+          ${chargeButton(c.control, pending)}
         </div>
       </div>
+      ${report ? '<p class="charge-report" role="status">' + report + '</p>' : ''}
       ${description ? '<p class="charger-note">' + description + '</p>' : ''}
       ${energy != null || duration ? `
         <div class="metrics session-data">

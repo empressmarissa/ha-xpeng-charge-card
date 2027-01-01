@@ -224,6 +224,21 @@ tbody tr:first-child{background:var(--soft)}
 .session-data .metric{padding:13px}
 .session-data .metric b{font-size:18px}
 .charger-note{font-size:13px;margin:10px 0 18px;color:var(--sub);background:var(--soft);padding:12px;border-radius:12px}
+.charge-now{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  min-height:44px;width:100%;margin-top:9px;padding:0 16px;
+  border-radius:12px;background:var(--mint);color:var(--green);
+  font-size:14px;font-weight:650;letter-spacing:-.15px
+}
+.charge-now svg{font-size:17px}
+.charge-now[data-service=turn_off]{color:var(--orange);background:var(--peach)}
+.charge-now:disabled{background:var(--soft);color:var(--sub)}
+.charge-report{color:var(--orange);font-size:13px;margin:6px 0 12px}
+.power-hero:has(.charge-now)>div:last-child{flex:1}
+@media (max-width:355px){
+  .power-hero:has(.charge-now){gap:16px;padding-left:4px}
+  .charge-now{font-size:13px;padding:0 6px}
+}
 .schedule-link b{font-size:16px;color:var(--sea)}
 .phase{display:grid;grid-template-columns:21px 1fr 54px;gap:12px;align-items:center;margin-bottom:10px;font-size:13px}
 .phase b{text-align:right;font-weight:600}
